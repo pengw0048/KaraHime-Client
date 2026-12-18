@@ -1,6 +1,6 @@
 [project]
 name = "karahime"
-version = "3.2.1"
+version = "3.3.0"
 description = "Local home karaoke with automatic lyrics and a shared controller"
 requires-python = ">=3.12,<3.13"
 dependencies = [

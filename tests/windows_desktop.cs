@@ -104,6 +104,12 @@ static class DesktopTest {
             if (Desktop.UpdateDialog(Desktop.UpdateCheck.Startup, version, chinese) != null ||
                 Desktop.UpdateDialog(Desktop.UpdateCheck.Background, newer, chinese) != null)
                 throw new Exception("Unexpected automatic update prompt");
+            string notes = "KaraHime " + newer + Environment.NewLine + (chinese ? "更新记录" : "Release notes");
+            using (var dialog = Desktop.UpdateDialog(Desktop.UpdateCheck.Manual, newer, chinese, notes)) {
+                var box = (TextBox)dialog.Controls[0].Controls[2];
+                if (!box.ReadOnly || !box.Multiline || box.ScrollBars != ScrollBars.Vertical || box.Text != notes)
+                    throw new Exception("Missing scrollable release notes");
+            }
             foreach (var check in new[] { Desktop.UpdateCheck.Startup, Desktop.UpdateCheck.Manual }) {
                 using (var dialog = Desktop.UpdateDialog(check, newer, chinese)) {
                     if (dialog == null || dialog.StartPosition != FormStartPosition.CenterParent ||

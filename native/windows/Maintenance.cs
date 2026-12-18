@@ -29,11 +29,11 @@ sealed partial class Desktop {
         return new Version(match.Groups[1].Value);
     }
 
-    static void Fetch(string file, Stream output, int limit) {
+    static void Fetch(string file, Stream output, int limit, int timeout = 15000) {
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
         var request = (HttpWebRequest)WebRequest.Create(file);
         request.AllowAutoRedirect = false;
-        request.Timeout = request.ReadWriteTimeout = 15000;
+        request.Timeout = request.ReadWriteTimeout = timeout;
         using (var response = (HttpWebResponse)request.GetResponse())
         using (var input = response.GetResponseStream()) {
             if (response.StatusCode != HttpStatusCode.OK || response.ContentLength > limit)
@@ -59,7 +59,25 @@ sealed partial class Desktop {
 
     internal enum UpdateCheck { Startup, Background, Manual }
 
-    internal static Form UpdateDialog(UpdateCheck check, Version latest, bool chinese) {
+    static string FetchNotes(Version latest, bool chinese) {
+        string url = "https://karahime.space/site-assets/updates/" + Installed + (chinese ? "/zh.txt" : "/en.txt");
+        try {
+            using (var data = new MemoryStream()) {
+                Fetch(url, data, 256 * 1024, 3000);
+                var text = Encoding.UTF8.GetString(data.ToArray());
+                // A site deployment may have changed the latest release since the installer check.
+                if (text.StartsWith("KaraHime " + latest + "\n", StringComparison.Ordinal))
+                    return text.TrimEnd().Replace("\n", Environment.NewLine);
+            }
+        } catch (WebException ex) {
+            if (ex.Response != null) ex.Response.Dispose();
+        } catch (IOException) {
+        } catch (InvalidDataException) {
+        }
+        return null;
+    }
+
+    internal static Form UpdateDialog(UpdateCheck check, Version latest, bool chinese, string notes = null) {
         if (check == UpdateCheck.Background || latest <= Installed) return null;
         var dialog = new Form {
             Text = chinese ? "KaraHime 软件更新" : "KaraHime Software Update",
@@ -74,6 +92,11 @@ sealed partial class Desktop {
         panel.Controls.Add(new Label { AutoSize = true, Margin = new Padding(3, 10, 3, 16),
             Text = chinese ? "当前版本为 " + Installed + "。下载完成后会再次询问是否安装并重启。"
                            : "You have version " + Installed + ". We’ll ask before installing and restarting." });
+        if (!String.IsNullOrEmpty(notes))
+            panel.Controls.Add(new TextBox {
+                Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical,
+                Width = 470, Height = 190, Text = notes, Margin = new Padding(3, 0, 3, 12)
+            });
         var buttons = new FlowLayoutPanel { AutoSize = true, Anchor = AnchorStyles.Right, WrapContents = false };
         var later = new Button { AutoSize = true, Text = chinese ? "稍后再说" : "Later", DialogResult = DialogResult.Cancel };
         var download = new Button { AutoSize = true, Text = chinese ? "下载更新" : "Download Update", DialogResult = DialogResult.OK };
@@ -105,7 +128,10 @@ sealed partial class Desktop {
                 return;
             }
             controllerCore.PostWebMessageAsString("available");
-            using (var dialog = UpdateDialog(check, latest, zh)) {
+            if (check == UpdateCheck.Background) return;
+            var notes = await Task.Run(() => FetchNotes(latest, zh));
+            if (closing) return;
+            using (var dialog = UpdateDialog(check, latest, zh, notes)) {
                 if (dialog == null || dialog.ShowDialog(this) != DialogResult.OK || closing) return;
             }
             interactiveCheck = true;
