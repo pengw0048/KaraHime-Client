@@ -4,7 +4,7 @@ A desktop karaoke player for macOS and Windows. Search and queue songs from a br
 
 ## Architecture
 
-The macOS and Windows desktop client is open source under [AGPL-3.0-only](LICENSE). The KaraHime team hosts and operates the closed-source server. This repository includes the client build and signing tools. It does not include the server, model weights or credentials.
+The macOS and Windows desktop client is open source under [AGPL-3.0-only](LICENSE). The KaraHime team hosts and operates the closed-source server. This repository includes the client build and signing tools. A separate [reference server](examples/reference_server) demonstrates the client protocol. The hosted server, model weights and credentials are excluded.
 
 | Component | Responsibilities | Source |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ The macOS and Windows desktop client is open source under [AGPL-3.0-only](LICENS
 
 ### Can I self-host KaraHime?
 
-You can build and run the desktop client yourself. This repository alone cannot run the full service. Cloud features require an account and access to the hosted service. The client license does not grant a subscription.
+On Apple Silicon Macs you can run the [local reference server](examples/reference_server) for accompaniment and line-timed lyrics without a hosted account. It also provides a starting point for writing a compatible server. The hosted service requires a separate account and subscription.
 
 For development against a compatible service, set `KAROKI_CLOUD_URL` to its HTTPS origin or a loopback HTTP origin.
 
