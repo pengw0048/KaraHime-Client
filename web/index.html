@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171331">
+  <title>KaraHime v__KAROKI_APP_VERSION__ · 歌罗姬 点歌</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/theme.css">
+  <script src="/theme.js" defer></script>
+  <script src="/i18n.js" defer></script>
+  <script src="/preferences.js" defer></script>
+  <script src="/assets/vendor/Sortable.min.js" defer></script>
+  <script src="/app.js" defer></script>
+  <script src="/subscription.js" defer></script>
+  <script src="/support.js" defer></script>
+</head>
+<body data-view="search" data-updates="__KAROKI_UPDATES__">
+  <main class="room" inert>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="KaraHime 歌罗姬 首页" data-i18n-aria-label="KaraHime 歌罗姬 首页"><span class="brand-name">KaraHime <small>歌罗姬</small></span></a>
+      <div class="topbar-actions">
+        <span id="connection" class="connection" role="status" aria-label="主机未连接" title="主机未连接" hidden data-i18n-aria-label="主机未连接" data-i18n-title="主机未连接"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="wifi-off"><use href="/assets/lucide-sprite.svg#wifi-off"></use></svg></span>
+        <details id="join" class="join">
+          <summary class="settings-open" aria-label="手机连接与分享" title="手机连接与分享" data-i18n-aria-label="手机连接与分享" data-i18n-title="手机连接与分享"><svg class="ui-icon button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="qr-code"><use href="/assets/lucide-sprite.svg#qr-code"></use></svg></summary>
+          <div class="join-content">
+            <button id="join-close" class="join-close" type="button" aria-label="关闭二维码" data-i18n-aria-label="关闭二维码"><svg class="ui-icon button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="x"><use href="/assets/lucide-sprite.svg#x"></use></svg></button>
+            <h2 data-i18n="手机连接与分享">手机连接与分享</h2>
+            <img id="join-qr" width="224" height="224" alt="用手机相机扫描，打开歌罗姬" hidden data-i18n-alt="用手机相机扫描，打开歌罗姬">
+            <p id="join-message" class="muted" data-i18n="手机和 Mac 连同一个 Wi-Fi，用手机相机扫码。">手机和 Mac 连同一个 Wi-Fi，用手机相机扫码。</p>
+            <button id="iphone-share" data-shortcut-placeholder class="settings-action secondary" type="button" data-i18n="iPhone 分享快捷指令">iPhone 分享快捷指令</button>
+          </div>
+        </details>
+        <button id="presentation-toggle" class="settings-open" type="button" aria-label="合并窗口" title="正在读取窗口模式" hidden disabled data-i18n-aria-label="合并窗口" data-i18n-title="正在读取窗口模式"><svg class="ui-icon button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="columns-2"><use href="/assets/lucide-sprite.svg#columns-2"></use></svg></button>
+        <button id="settings-open" class="settings-open" type="button" aria-label="设置" title="设置" data-i18n-aria-label="设置" data-i18n-title="设置"><svg class="ui-icon button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="settings"><use href="/assets/lucide-sprite.svg#settings"></use></svg></button>
+      </div>
+    </header>
+    <nav class="nav-rail" aria-label="点歌导航" data-i18n-aria-label="点歌导航">
+      <button class="nav-item active" type="button" data-view-target="search" aria-pressed="true"><svg class="ui-icon nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="music"><use href="/assets/lucide-sprite.svg#music"></use></svg><span data-i18n="点歌">点歌</span></button>
+      <button class="nav-item" type="button" data-view-target="queue" aria-pressed="false"><svg class="ui-icon nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="list-music"><use href="/assets/lucide-sprite.svg#list-music"></use></svg><span><span data-i18n="已点">已点</span> <span id="nav-queue-count" class="nav-count" hidden></span></span></button>
+      <button class="nav-item" type="button" data-view-target="library" aria-pressed="false"><svg class="ui-icon nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="library"><use href="/assets/lucide-sprite.svg#library"></use></svg><span data-i18n="歌单">歌单</span></button>
+    </nav>
+    <section id="search-panel" class="search-section" aria-labelledby="search-heading" data-song-mode="next">
+      <div class="search-toolbar">
+        <div class="section-heading"><h1 id="search-heading" data-i18n="歌曲点播">歌曲点播</h1></div>
+        <form id="search-form" class="search-form" role="search">
+          <label class="visually-hidden" for="query" data-i18n="歌名、歌手或播放地址">歌名、歌手或播放地址</label>
+          <svg class="ui-icon search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="search"><use href="/assets/lucide-sprite.svg#search"></use></svg>
+          <input id="query" name="query" type="search" placeholder="歌名、歌手或播放地址" maxlength="2048" required autocomplete="off" data-i18n-placeholder="歌名、歌手或播放地址">
+          <button id="search-button" class="primary" type="submit" disabled><svg class="ui-icon spinner" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="loader-circle" id="search-spinner" hidden><use href="/assets/lucide-sprite.svg#loader-circle"></use></svg><svg class="ui-icon search-added" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="check" id="search-added" hidden><use href="/assets/lucide-sprite.svg#check"></use></svg><span id="search-button-label" data-i18n="搜索歌曲">搜索歌曲</span></button>
+        </form>
+        <nav class="song-tabs" aria-label="选歌方式" data-i18n-aria-label="选歌方式">
+          <button class="song-tab active" type="button" data-song-mode="next" aria-pressed="true" data-i18n="推荐">推荐</button>
+          <button class="song-tab" type="button" data-song-mode="charts" aria-pressed="false" data-i18n="榜单">榜单</button>
+          <button class="song-tab" type="button" data-song-mode="inspiration" aria-pressed="false" data-i18n="灵感">灵感</button>
+          <button class="song-tab" type="button" data-song-mode="search" aria-pressed="false" data-i18n="搜索">搜索</button>
+        </nav>
+        <div id="search-options" class="search-options" hidden>
+          <div class="source-tabs" role="group" aria-label="筛选来源" data-i18n-aria-label="筛选来源">
+            <button class="source-tab active" type="button" data-provider-filter="all" aria-pressed="true" data-i18n="全部来源">全部来源</button>
+            <button class="source-tab" type="button" data-provider-filter="youtube" aria-pressed="false" hidden>YouTube</button>
+            <button class="source-tab" type="button" data-provider-filter="youtube_music" aria-pressed="false" hidden>YouTube Music</button>
+            <button class="source-tab" type="button" data-provider-filter="bilibili" aria-pressed="false" hidden data-i18n="哔哩哔哩">哔哩哔哩</button>
+          </div>
+        </div>
+        <p id="search-message" class="search-message muted" role="status" hidden data-i18n="输入歌名或歌手。">输入歌名或歌手。</p>
+      </div>
+      <div id="discovery-content" class="discovery-content">
+        <div class="discovery-heading"><h2 id="discovery-title" data-i18n="接着唱什么">接着唱什么</h2><button id="chart-country" class="discovery-picker" type="button" value="TW" aria-label="选择榜单：中文热门" aria-haspopup="dialog" aria-controls="chart-dialog" aria-expanded="false" hidden data-i18n-aria-label="选择榜单：中文热门"><span class="picker-label" data-i18n="中文热门">中文热门</span><svg class="ui-icon picker-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg></button><button id="discovery-refresh" class="small-action" type="button" data-i18n="刷新">刷新</button></div>
+        <p id="discovery-status" class="discovery-status muted" role="status" data-i18n="读取推荐中…">读取推荐中…</p>
+        <div id="discovery-results" class="discovery-results" aria-busy="true"></div>
+      </div>
+      <section id="song-inspiration" class="song-inspiration" aria-labelledby="inspiration-heading" hidden>
+        <div class="inspiration-heading"><h2 id="inspiration-heading" data-i18n="选歌灵感">选歌灵感</h2><button id="inspiration-refresh" class="small-action" type="button" data-i18n="刷新">刷新</button></div>
+        <p id="inspiration-status" class="inspiration-status muted" role="status"></p>
+        <div id="inspiration-themes" class="inspiration-themes" aria-busy="false"></div>
+      </section>
+      <div id="search-results" class="source-groups" data-filter="all" hidden>
+        <div class="search-empty"><svg class="ui-icon empty-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="music"><use href="/assets/lucide-sprite.svg#music"></use></svg><h2 data-i18n="搜索歌曲">搜索歌曲</h2></div>
+      </div>
+    </section>
+    <section id="library-panel" class="library-section" aria-labelledby="library-heading" tabindex="-1">
+      <div class="library-toolbar">
+        <div class="section-heading">
+          <h1 id="library-heading" data-i18n="歌单">歌单</h1>
+          <div class="library-heading-actions">
+            <button id="library-import" class="small-action new-playlist" type="button" aria-haspopup="dialog" aria-controls="playlist-import-dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide-sprite.svg#download"></use></svg><span data-i18n="导入歌单">导入歌单</span></button>
+            <button id="library-new" class="small-action new-playlist" type="button" aria-haspopup="dialog" aria-controls="playlist-create-dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="plus"><use href="/assets/lucide-sprite.svg#plus"></use></svg><span data-i18n="新建歌单">新建歌单</span></button>
+          </div>
+        </div>
+        <button id="library-select" class="picker-trigger" type="button" aria-label="切换歌单" aria-haspopup="dialog" aria-controls="playlist-dialog" aria-expanded="false" disabled data-i18n-aria-label="切换歌单"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="library"><use href="/assets/lucide-sprite.svg#library"></use></svg><span class="picker-copy"><span class="picker-label" data-i18n="选择歌单">选择歌单</span><span id="library-selected-detail" class="picker-detail"></span></span><span class="picker-hint" data-i18n="切换">切换</span><svg class="ui-icon picker-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 5 7 7-7 7"></path></svg></button>
+        <div class="library-actions"><button id="library-enqueue" class="small-action" type="button" disabled data-i18n="全部点歌">全部点歌</button><button id="library-delete" class="small-action" type="button" disabled data-i18n="删除歌单">删除歌单</button></div>
+        <p id="library-status" class="settings-note muted" role="status"></p>
+      </div>
+      <div id="library-songs" class="library-songs"><p class="empty" data-i18n="还没有歌单">还没有歌单</p></div>
+      <div id="recording-player" class="recording-player" hidden>
+        <p id="recording-selected-note" class="settings-note muted" hidden></p>
+        <audio id="recording-audio" controls preload="none" hidden></audio>
+      </div>
+    </section>
+    <aside id="queue-section" class="queue-section" aria-labelledby="queue-heading" tabindex="-1">
+      <section class="mv-section" aria-labelledby="mv-heading">
+        <div class="section-heading"><h2 id="mv-heading" data-i18n="当前歌曲">当前歌曲</h2></div>
+        <div class="mv-preview">
+          <img id="current-cover" alt="当前歌曲的视频封面" hidden referrerpolicy="no-referrer" data-i18n-alt="当前歌曲的视频封面">
+          <div id="mv-empty" class="mv-empty"><svg class="ui-icon empty-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="music"><use href="/assets/lucide-sprite.svg#music"></use></svg><p data-i18n="当前没有播放歌曲">当前没有播放歌曲</p></div>
+          <span id="mv-cover-label" class="mv-cover-label" hidden data-i18n="视频封面">视频封面</span>
+        </div>
+        <p id="mv-current-title" class="mv-current-title muted" data-i18n="歌曲画面与声音在主机播放">歌曲画面与声音在主机播放</p>
+        <div id="current-preparation" hidden></div>
+      </section>
+      <div class="queue-toolbar">
+        <div class="section-heading"><h2 id="queue-heading" data-i18n="已点歌曲">已点歌曲</h2><div class="queue-heading-actions"><span id="queue-count" class="queue-count" data-i18n="0 首候场">0 首候场</span><button id="queue-clear" class="small-action queue-clear" type="button" aria-label="清空候场歌曲" title="清空候场歌曲，保留当前播放" disabled data-i18n="清空" data-i18n-aria-label="清空候场歌曲" data-i18n-title="清空候场歌曲，保留当前播放">清空</button></div></div>
+      </div>
+      <div class="queue-scroll">
+        <div id="queue-items" class="queue-items"><p class="empty"><span data-i18n="还没有已点歌曲">还没有已点歌曲</span><br><span data-i18n="去点一首吧">去点一首吧</span></p></div>
+      </div>
+    </aside>
+    <button id="back-to-top" class="back-to-top" type="button" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 15 6-6 6 6"></path></svg><span data-i18n="回到顶部">回到顶部</span></button>
+  </main>
+  <footer class="playback-bar" aria-label="当前歌曲与播放控制" inert data-i18n-aria-label="当前歌曲与播放控制">
+    <button id="playback-toggle" class="playback-toggle" type="button" aria-expanded="true" aria-controls="playback-tuning playback-microphones playback-controls" aria-label="折叠播放面板" title="折叠播放面板" data-i18n-aria-label="折叠播放面板" data-i18n-title="折叠播放面板"><svg class="ui-icon button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg></button>
+    <div class="now-playing">
+      <img id="dock-cover" class="dock-cover" alt="" hidden referrerpolicy="no-referrer">
+      <div id="current-info" class="current-info"><p id="current-heading" class="eyebrow" data-i18n="当前歌曲">当前歌曲</p><h2 id="current-title" data-i18n="当前没有播放歌曲">当前没有播放歌曲</h2><p id="current-description" class="muted" data-i18n="点歌后在这里控制播放">点歌后在这里控制播放</p><p id="current-error" role="status" hidden></p></div>
+      <div id="current-song-actions" class="current-song-actions" hidden></div>
+      <button id="dock-recording" class="dock-recording" type="button" aria-label="开始录音" title="开始录音" aria-pressed="false" disabled data-i18n-aria-label="开始录音" data-i18n-title="开始录音"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="recording-start" cx="12" cy="12" r="7"/><rect class="recording-stop" x="6" y="6" width="12" height="12" rx="1.5"/></svg><span id="dock-recording-status" class="recording-status" hidden></span></button>
+    </div>
+    <div id="playback-tuning" class="remote-tuning" aria-label="歌曲升降调与音量" data-i18n-aria-label="歌曲升降调与音量">
+      <div class="pitch-controls">
+        <button id="pitch-down" class="pitch-step" type="button" aria-label="降低一个全音" title="降低一个全音" disabled data-i18n-aria-label="降低一个全音" data-i18n-title="降低一个全音"><svg class="ui-icon button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="minus"><use href="/assets/lucide-sprite.svg#minus"></use></svg></button>
+        <button id="pitch-reset" class="pitch-readout" type="button" aria-label="恢复歌曲原调" disabled data-i18n-aria-label="恢复歌曲原调"><output id="pitch-value" data-i18n="原调">原调</output></button>
+        <button id="pitch-up" class="pitch-step" type="button" aria-label="升高一个全音" title="升高一个全音" disabled data-i18n-aria-label="升高一个全音" data-i18n-title="升高一个全音"><svg class="ui-icon button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="plus"><use href="/assets/lucide-sprite.svg#plus"></use></svg></button>
+      </div>
+      <div class="quick-volume"><label for="quick-volume" data-i18n="歌曲音量">歌曲音量</label><input id="quick-volume" type="range" min="0" max="130" step="1" value="100" disabled><output id="quick-volume-label" for="quick-volume">—</output></div>
+    </div>
+    <div id="playback-microphones" class="dock-microphones" aria-label="麦克风监听" data-i18n-aria-label="麦克风监听">
+      <div class="dock-mic" data-monitor-channel="1">
+        <button id="mic-mute" class="dock-mic-toggle" type="button">
+          <svg class="ui-icon control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="mic"><use href="/assets/lucide-sprite.svg#mic"></use></svg>
+          <span class="dock-mic-setup" data-i18n="选择麦克风">选择麦克风</span> <span>1</span>
+        </button>
+        <label class="visually-hidden" for="mic-monitor-gain" data-i18n="麦克风 1 监听音量">麦克风 1 监听音量</label><input id="mic-monitor-gain" type="range" min="0" max="100" step="1" value="0" disabled><output id="mic-monitor-gain-label">0%</output>
+      </div>
+      <div class="dock-mic" data-monitor-channel="2">
+        <button id="mic-mute-2" class="dock-mic-toggle" type="button">
+          <svg class="ui-icon control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="mic"><use href="/assets/lucide-sprite.svg#mic"></use></svg>
+          <span class="dock-mic-setup" data-i18n="选择麦克风">选择麦克风</span> <span>2</span>
+        </button>
+        <label class="visually-hidden" for="mic-monitor-gain-2" data-i18n="麦克风 2 监听音量">麦克风 2 监听音量</label><input id="mic-monitor-gain-2" type="range" min="0" max="100" step="1" value="0" disabled><output id="mic-monitor-gain-2-label">0%</output>
+      </div>
+    </div>
+    <div id="playback-controls" class="player-controls">
+      <button id="pause" class="control" type="button" disabled><svg class="ui-icon control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="pause"><use href="/assets/lucide-sprite.svg#pause"></use></svg><span class="control-label" data-i18n="暂停">暂停</span></button>
+      <button id="idle-sing" class="control" type="button" hidden><svg class="ui-icon control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="mic-vocal"><use href="/assets/lucide-sprite.svg#mic-vocal"></use></svg><span class="control-label" data-i18n="点唱">点唱</span></button>
+      <button id="vocal" class="control" type="button" disabled><svg class="ui-icon control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="music"><use href="/assets/lucide-sprite.svg#music"></use></svg><span class="control-label" data-i18n="伴奏">伴奏</span></button>
+      <button id="lyrics-toggle" class="control" type="button" aria-label="隐藏歌词" title="隐藏歌词" aria-pressed="true" disabled data-i18n-aria-label="隐藏歌词" data-i18n-title="隐藏歌词"><svg class="ui-icon control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="captions"><use href="/assets/lucide-sprite.svg#captions"></use></svg><span class="control-label" data-i18n="歌词">歌词</span></button>
+      <button id="scoring-toggle" class="control" type="button" aria-label="打开评分" title="打开评分" aria-pressed="false" disabled data-i18n-aria-label="打开评分" data-i18n-title="打开评分"><svg class="ui-icon control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="audio-lines"><use href="/assets/lucide-sprite.svg#audio-lines"></use></svg><span class="control-label" data-i18n="评分">评分</span></button>
+      <button id="learn-control" class="control" type="button" aria-label="学唱这首歌" title="学唱这首歌" aria-pressed="false" disabled data-i18n-aria-label="学唱这首歌" data-i18n-title="学唱这首歌"><svg class="ui-icon control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="graduation-cap"><use href="/assets/lucide-sprite.svg#graduation-cap"></use></svg><span class="control-label" data-i18n="学唱">学唱</span></button>
+      <button id="skip" class="control skip-control" type="button" disabled><svg class="ui-icon control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="skip-forward"><use href="/assets/lucide-sprite.svg#skip-forward"></use></svg><span class="control-label" data-i18n="切歌">切歌</span></button>
+      <button id="next-lyric" class="control" type="button" aria-label="跳过间奏" title="跳过间奏" disabled data-i18n-aria-label="跳过间奏" data-i18n-title="跳过间奏"><svg class="ui-icon control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="fast-forward"><use href="/assets/lucide-sprite.svg#fast-forward"></use></svg><span class="control-label" data-i18n="间奏">间奏</span></button>
+    </div>
+  </footer>
+  <dialog id="settings" class="settings-panel" aria-labelledby="settings-heading">
+    <header class="settings-header"><h2 id="settings-heading" data-i18n="设置">设置</h2><button id="settings-close" class="settings-close" type="button" aria-label="关闭设置" data-i18n-aria-label="关闭设置"><svg class="ui-icon button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="x"><use href="/assets/lucide-sprite.svg#x"></use></svg></button></header>
+    <div class="settings-shell">
+      <nav class="settings-nav" role="tablist" aria-label="设置分区" aria-orientation="vertical" data-i18n-aria-label="设置分区">
+        <button id="tab-settings-sound" class="settings-nav-button" type="button" role="tab" data-settings-target="settings-sound" aria-controls="settings-sound" aria-selected="true" tabindex="0" data-i18n="声音">声音</button>
+        <button id="tab-settings-subtitles" class="settings-nav-button" type="button" role="tab" data-settings-target="settings-subtitles" aria-controls="settings-subtitles" aria-selected="false" tabindex="-1" data-i18n="字幕">字幕</button>
+        <button id="tab-settings-search" class="settings-nav-button" type="button" role="tab" data-settings-target="settings-search" aria-controls="settings-search" aria-selected="false" tabindex="-1" data-host-only hidden data-i18n="搜索与下载">搜索与下载</button>
+        <button id="tab-settings-appearance" class="settings-nav-button" type="button" role="tab" data-settings-target="settings-appearance" aria-controls="settings-appearance" aria-selected="false" tabindex="-1" data-i18n="界面">界面</button>
+        <button id="tab-settings-subscription" class="settings-nav-button" type="button" role="tab" data-settings-target="settings-subscription" aria-controls="settings-subscription" aria-selected="false" tabindex="-1" data-i18n="订阅">订阅</button>
+        <button id="tab-settings-about" class="settings-nav-button" type="button" role="tab" data-settings-target="settings-about" aria-controls="settings-about" aria-selected="false" tabindex="-1" data-i18n="关于">关于</button>
+      </nav>
+      <div class="settings-body">
+      <div id="settings-sound" class="settings-page" aria-labelledby="tab-settings-sound" data-settings-page role="tabpanel" tabindex="0">
+      <section class="settings-section" aria-labelledby="microphone-heading">
+        <div class="section-heading"><h3 id="microphone-heading" data-i18n="双麦克风">双麦克风</h3><span id="mic-badge" class="muted" data-i18n="未启用">未启用</span></div>
+        <p id="mic-status" class="settings-note muted" role="status" data-i18n="正在读取麦克风设备。">正在读取麦克风设备。</p>
+        <p id="mic-route" class="settings-note muted" data-i18n="共同输出：跟随系统">共同输出：跟随系统</p>
+        <div class="microphone-channel" data-microphone-channel="1">
+          <div class="section-heading"><h4 data-i18n="麦克风 1">麦克风 1</h4><span id="mic1-badge" class="muted" data-i18n="未启用">未启用</span></div>
+          <label class="field-label" for="mic-input" data-i18n="输入来源">输入来源</label>
+          <select id="mic-input" disabled><option value="" data-i18n="读取设备中">读取设备中</option></select>
+          <p id="mic1-status" class="settings-note muted" role="status"></p>
+          <div class="mic-actions"><button id="mic-enable" class="settings-action" type="button" disabled data-i18n="启用麦克风 1">启用麦克风 1</button></div>
+          <div class="range-label"><label for="mic-reverb" data-i18n="混响">混响</label><output id="mic-reverb-label">0%</output></div>
+          <input id="mic-reverb" type="range" min="0" max="100" step="1" value="0" disabled>
+          <div class="range-label"><label for="mic-delay" data-i18n="附加延迟">附加延迟</label><output id="mic-delay-label">0 ms</output></div>
+          <input id="mic-delay" type="range" min="0" max="250" step="5" value="0" disabled>
+        </div>
+        <div class="microphone-channel" data-microphone-channel="2">
+          <div class="section-heading"><h4 data-i18n="麦克风 2">麦克风 2</h4><span id="mic2-badge" class="muted" data-i18n="未启用">未启用</span></div>
+          <label class="field-label" for="mic-input-2" data-i18n="输入来源">输入来源</label>
+          <select id="mic-input-2" disabled><option value="" data-i18n="读取设备中">读取设备中</option></select>
+          <p id="mic2-status" class="settings-note muted" role="status"></p>
+          <div class="mic-actions"><button id="mic-enable-2" class="settings-action" type="button" disabled data-i18n="启用麦克风 2">启用麦克风 2</button></div>
+          <div class="range-label"><label for="mic-reverb-2" data-i18n="混响">混响</label><output id="mic-reverb-2-label">0%</output></div>
+          <input id="mic-reverb-2" type="range" min="0" max="100" step="1" value="0" disabled>
+          <div class="range-label"><label for="mic-delay-2" data-i18n="附加延迟">附加延迟</label><output id="mic-delay-2-label">0 ms</output></div>
+          <input id="mic-delay-2" type="range" min="0" max="250" step="5" value="0" disabled>
+        </div>
+        <p class="settings-note muted" data-i18n="首次启用麦克风时，请在 Mac 上授权。监听默认静音。">首次启用麦克风时，请在 Mac 上授权。监听默认静音。</p>
+      </section>
+      <section class="settings-section" aria-labelledby="sync-settings-heading"><h3 id="sync-settings-heading" data-i18n="伴奏与画面">伴奏与画面</h3>
+        <div class="range-label"><label for="audio-sync" data-i18n="伴奏／画面同步">伴奏／画面同步</label><output id="audio-sync-label">0 ms</output></div>
+        <input id="audio-sync" type="range" min="-500" max="500" step="10" value="0" disabled>
+        <button id="audio-sync-reset" class="settings-action secondary" type="button" disabled data-i18n="恢复同步默认值">恢复同步默认值</button>
+        <p class="settings-note muted" data-i18n="正值延后伴奏，负值提前伴奏。">正值延后伴奏，负值提前伴奏。</p>
+      </section>
+      </div>
+      <section id="settings-subtitles" class="settings-page settings-section" aria-labelledby="tab-settings-subtitles" data-settings-page role="tabpanel" tabindex="0" hidden>
+            <h3 id="subtitle-style-heading" data-i18n="字幕样式">字幕样式</h3>
+            <label class="field-label" for="subtitle-font" data-i18n="字体">字体</label>
+            <select id="subtitle-font" disabled><option value="" data-i18n="读取字体中">读取字体中</option></select>
+            <div class="range-label"><label for="subtitle-size" data-i18n="字号">字号</label><output id="subtitle-size-label">68</output></div>
+            <input id="subtitle-size" type="range" min="48" max="120" step="1" value="68" disabled>
+            <div class="range-label"><label for="subtitle-position" data-i18n="字幕位置">字幕位置</label><output id="subtitle-position-label" data-i18n="距顶部 78%">距顶部 78%</output></div>
+            <input id="subtitle-position" type="range" min="300" max="900" step="10" value="840" disabled>
+            <div class="subtitle-colors"><label for="subtitle-primary"><span data-i18n="未唱颜色">未唱颜色</span> <input id="subtitle-primary" type="color" value="#ffffff" disabled></label><label for="subtitle-highlight"><span data-i18n="已唱颜色">已唱颜色</span> <input id="subtitle-highlight" type="color" value="#ffff00" disabled></label></div>
+            <label class="field-label" for="japanese-display" data-i18n="日语显示">日语显示</label>
+            <select id="japanese-display" disabled></select>
+            <div class="range-label"><label for="subtitle-ruby" data-i18n="注音大小（相对正文）">注音大小（相对正文）</label><output id="subtitle-ruby-label">42%</output></div>
+            <input id="subtitle-ruby" type="range" min="20" max="80" step="1" value="42" disabled>
+            <div class="range-label"><label for="subtitle-background" data-i18n="背景不透明度（0 为关闭）">背景不透明度（0 为关闭）</label><output id="subtitle-background-label">30%</output></div>
+            <input id="subtitle-background" type="range" min="0" max="100" step="1" value="30" disabled>
+            <button id="subtitle-apply" class="settings-action" type="button" disabled data-i18n="应用字幕样式">应用字幕样式</button>
+            <p id="subtitle-status" class="settings-note muted" role="status" data-i18n="正在读取字幕设置。">正在读取字幕设置。</p>
+          </section>
+      <div id="settings-search" class="settings-page" aria-labelledby="tab-settings-search" data-settings-page role="tabpanel" tabindex="0" hidden>
+      <section class="settings-section" aria-labelledby="search-sources-heading">
+        <h3 id="search-sources-heading" data-i18n="搜索源">搜索源</h3>
+        <p id="search-sources-help" class="settings-note muted" data-i18n="选择要搜索的平台（至少一个）。保存后对所有点歌设备生效。">选择要搜索的平台（至少一个）。保存后对所有点歌设备生效。</p>
+        <div class="search-source-choices" role="group" aria-labelledby="search-sources-heading" aria-describedby="search-sources-help">
+          <label class="checkbox-label" for="search-source-bilibili"><input id="search-source-bilibili" name="search-provider" type="checkbox" value="bilibili" checked disabled><span data-i18n="哔哩哔哩">哔哩哔哩</span></label>
+          <label class="checkbox-label" for="search-source-youtube"><input id="search-source-youtube" name="search-provider" type="checkbox" value="youtube" checked disabled>YouTube</label>
+          <label class="checkbox-label" for="search-source-youtube-music"><input id="search-source-youtube-music" name="search-provider" type="checkbox" value="youtube_music" checked disabled>YouTube Music</label>
+        </div>
+        <button id="search-sources-save" class="settings-action" type="button" disabled data-i18n="保存">保存</button>
+        <p id="search-sources-status" class="settings-note muted" role="status" data-i18n="读取中">读取中</p>
+      </section>
+      <section class="settings-section" aria-labelledby="download-settings-heading">
+        <h3 id="download-settings-heading" data-i18n="下载设置">下载设置</h3>
+        <label class="field-label" for="download-youtube">YouTube</label>
+        <select id="download-youtube" disabled><option value="720">720p</option></select>
+        <label class="field-label" for="download-youtube-music">YouTube Music</label>
+        <select id="download-youtube-music" disabled><option value="720">720p</option></select>
+        <label class="field-label" for="download-bilibili" data-i18n="哔哩哔哩">哔哩哔哩</label>
+        <select id="download-bilibili" disabled><option value="720">720p</option></select>
+        <p class="settings-note muted" data-i18n="之后下载的歌曲使用此画质。">之后下载的歌曲使用此画质。</p>
+        <label class="field-label" for="download-concurrency" data-i18n="每个平台同时下载的歌曲数">每个平台同时下载的歌曲数</label>
+        <input id="download-concurrency" type="number" min="1" max="10" step="1" value="1" aria-describedby="download-concurrency-help" required disabled>
+        <p id="download-concurrency-help" class="settings-note muted" data-i18n="默认 1 首，最多 10 首，各平台分别计算。">默认 1 首，最多 10 首，各平台分别计算。</p>
+        <button id="download-save" class="settings-action" type="button" disabled data-i18n="保存">保存</button>
+        <p id="download-status" class="settings-note muted" role="status" data-i18n="读取中">读取中</p>
+      </section>
+      <section id="cache-settings" class="settings-section" aria-labelledby="cache-heading">
+        <h3 id="cache-heading" data-i18n="缓存管理">缓存管理</h3>
+        <section class="settings-section" aria-label="歌曲缓存" data-i18n-aria-label="歌曲缓存">
+          <p id="cache-usage" class="settings-note" role="status" data-i18n="读取中">读取中</p>
+          <div class="cache-fields">
+            <div><label class="field-label" for="cache-max" data-i18n="容量上限（GiB）">容量上限（GiB）</label><input id="cache-max" type="number" min="1" max="500" step="1" disabled></div>
+            <button id="cache-save" class="settings-action" type="button" disabled data-i18n="保存">保存</button>
+          </div>
+          <button id="cache-clear" class="settings-action secondary" type="button" disabled data-i18n="清理闲置缓存">清理闲置缓存</button>
+          <p id="cache-status" class="settings-note muted" role="status"></p>
+          <details class="advanced-setting"><summary data-i18n="其他文件（另计）">其他文件（另计）</summary><p id="cache-other-size" class="settings-note muted" data-i18n="读取中">读取中</p></details>
+        </section>
+      </section>
+      <section id="local-reset" class="settings-section" aria-labelledby="local-reset-heading" hidden>
+        <h3 id="local-reset-heading" data-i18n="重置本地数据">重置本地数据</h3>
+        <select id="local-reset-level" aria-labelledby="local-reset-heading">
+          <option value="downloads" data-i18n="清除下载内容">清除下载内容</option>
+          <option value="all" data-i18n="清除全部本地数据">清除全部本地数据</option>
+          <option value="signout" data-i18n="清除全部数据并退出登录">清除全部数据并退出登录</option>
+        </select>
+        <p class="settings-note muted" data-local-reset="downloads" data-i18n="删除运行环境、模型和歌曲缓存，保留录音、点歌历史、设置和登录。下次打开时重新下载所需组件。">删除运行环境、模型和歌曲缓存，保留录音、点歌历史、设置和登录。下次打开时重新下载所需组件。</p>
+        <p class="settings-note muted" data-local-reset="all" hidden data-i18n="删除 KaraHime 在这台电脑上的全部数据，包括录音、点歌历史和设置，保留订阅登录。卸载前使用。">删除 KaraHime 在这台电脑上的全部数据，包括录音、点歌历史和设置，保留订阅登录。卸载前使用。</p>
+        <p class="settings-note muted" data-local-reset="signout" hidden data-i18n="删除全部本地数据，并在这台电脑上退出订阅登录。不会取消订阅。">删除全部本地数据，并在这台电脑上退出订阅登录。不会取消订阅。</p>
+        <a id="local-reset-start" class="settings-action secondary local-reset-start" href="karahime://reset-local-data?level=downloads" data-i18n="清除并退出…">清除并退出…</a>
+      </section>
+      </div>
+      <section id="settings-appearance" class="settings-page settings-section theme-controls" aria-labelledby="tab-settings-appearance" data-settings-page role="tabpanel" tabindex="0" hidden>
+        <label class="field-label" for="interface-language" data-i18n="语言">语言</label>
+        <select id="interface-language" disabled><option value="zh" data-i18n="中文">中文</option><option value="en">English</option></select>
+        <p id="interface-language-status" class="settings-note muted" role="status"></p>
+        <h3 id="theme-heading" data-i18n="界面外观">界面外观</h3>
+        <label class="field-label" for="theme-mode" data-i18n="模式">模式</label>
+        <select id="theme-mode"><option value="night" data-i18n="夜间">夜间</option><option value="day" data-i18n="日间">日间</option></select>
+        <div class="range-label"><label for="theme-hue" data-i18n="色相">色相</label><output id="theme-hue-label">290°</output></div>
+        <input id="theme-hue" type="range" min="0" max="360" step="1" value="290">
+        <div class="range-label"><label for="theme-brightness" data-i18n="亮度">亮度</label><output id="theme-brightness-label">1.00×</output></div>
+        <input id="theme-brightness" type="range" min="0.75" max="1.25" step="0.01" value="1">
+        <label class="checkbox-label" for="theme-background"><input id="theme-background" type="checkbox" checked><span data-i18n="显示背景图片">显示背景图片</span></label>
+        <button id="theme-reset" class="settings-action secondary" type="button" data-i18n="默认外观">默认外观</button>
+      </section>
+      <section id="settings-subscription" class="settings-page settings-section" aria-labelledby="tab-settings-subscription" data-settings-page role="tabpanel" tabindex="0" hidden>
+        <h3 id="subscription-heading" data-i18n="账号与订阅">账号与订阅</h3>
+        <div id="subscription-guide" hidden>
+          <ol id="subscription-guide-steps" class="subscription-guide-steps" aria-label="开始点唱的步骤" data-i18n-aria-label="开始点唱的步骤">
+            <li id="subscription-guide-login"><span class="guide-number">1</span><span data-i18n="邮箱登录">邮箱登录</span></li>
+            <li id="subscription-guide-billing"><span class="guide-number">2</span><span data-i18n="体验或订阅">体验或订阅</span></li>
+            <li id="subscription-guide-ready"><span class="guide-number">3</span><span data-i18n="继续点歌">继续点歌</span></li>
+          </ol>
+          <p id="subscription-guide-instruction" class="settings-note" role="status" aria-live="polite"></p>
+        </div>
+        <div id="subscription-trial" class="subscription-option" hidden>
+          <h4 id="subscription-trial-heading" class="subscription-option-heading" data-i18n="24 小时试用">24 小时试用</h4>
+          <button id="subscription-trial-start" class="settings-action" type="button" hidden data-i18n="开始试用">开始试用</button>
+        </div>
+        <p id="subscription-summary" class="settings-note" role="status" aria-live="polite" data-i18n="正在读取订阅状态。">正在读取订阅状态。</p>
+        <p id="subscription-details" class="settings-note muted"></p>
+        <form id="subscription-login-form" class="subscription-login-form" hidden>
+          <label id="subscription-email-label" class="field-label" for="subscription-email" data-i18n="邮箱">邮箱</label>
+          <input id="subscription-email" type="email" inputmode="email" autocomplete="username" placeholder="you@example.com" maxlength="254" required>
+          <div id="subscription-human-check" class="subscription-human-check" hidden>
+            <div id="subscription-turnstile"></div>
+            <p id="subscription-human-status" class="settings-note" role="status" aria-live="polite"></p>
+            <button id="subscription-human-retry" class="settings-action secondary" type="button" hidden data-i18n="重新验证">重新验证</button>
+          </div>
+          <button id="subscription-send-code" class="settings-action" type="button" data-i18n="获取验证码">获取验证码</button>
+          <div id="subscription-code-step" hidden>
+            <p id="subscription-code-note" class="settings-note muted" role="status"></p>
+            <label class="field-label" for="subscription-code" data-i18n="邮箱验证码">邮箱验证码</label>
+            <input id="subscription-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="6 位验证码" required data-i18n-placeholder="6 位验证码">
+            <button id="subscription-login" class="settings-action" type="submit" data-i18n="登录">登录</button>
+          </div>
+        </form>
+        <div id="subscription-billing-options" class="subscription-option" hidden>
+          <strong id="subscription-billing-heading" class="subscription-billing-heading" data-i18n="7 天免费体验，然后：">7 天免费体验，然后：</strong>
+          <h4 class="subscription-step" id="subscription-plan-step" hidden><b>1</b>选择套餐</h4>
+          <div class="subscription-plan-buttons">
+            <button id="subscription-checkout-monthly" class="settings-action" type="button" hidden>
+              <span data-i18n="$9.9/月">$9.9/月</span>
+              <span class="subscription-plan-card">月卡<strong>$9.90</strong></span>
+            </button>
+            <button id="subscription-checkout-yearly" class="settings-action" type="button" hidden>
+              <span data-i18n="$99/年">$99/年</span>
+              <span class="subscription-plan-card">年卡<small>省 2 个月</small><strong>$99</strong></span>
+            </button>
+          </div>
+          <div id="subscription-payments" hidden>
+            <h4 class="subscription-step"><b>2</b>选择支付方式</h4>
+            <div class="subscription-payment-row">
+              <button type="button" id="subscription-wechat" class="settings-action" aria-describedby="subscription-wechat-note">微信支付</button>
+              <p id="subscription-wechat-note" class="settings-note"><span id="subscription-duration"></span><span id="subscription-bonus" hidden>，<strong>首购赠 7 天</strong></span>，不自动续费</p>
+            </div>
+            <div class="subscription-payment-row" id="subscription-card-row">
+              <button type="button" id="subscription-card" class="settings-action secondary" aria-describedby="subscription-card-note">银行卡</button>
+              <p id="subscription-card-note" class="settings-note"></p>
+            </div>
+          </div>
+          <details id="subscription-promotion" class="subscription-promotion" hidden>
+            <summary data-i18n="有优惠码或推荐码？">有优惠码或推荐码？</summary>
+            <p class="settings-note" id="subscription-promotion-wallet-note" hidden>优惠码和推荐码仅用于订阅，不适用于微信支付。</p>
+            <form id="subscription-promotion-form" class="subscription-login-form">
+              <label class="field-label" for="subscription-promotion-code" data-i18n="优惠码或推荐码">优惠码或推荐码</label>
+              <input id="subscription-promotion-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="200" required>
+              <button id="subscription-redeem" class="settings-action secondary" type="submit" data-i18n="兑换">兑换</button>
+            </form>
+          </details>
+        </div>
+        <p id="subscription-account-email" class="settings-note subscription-account-id" hidden></p>
+        <div id="subscription-referral" class="subscription-option" hidden>
+          <h4 class="subscription-option-heading" data-i18n="邀请朋友">邀请朋友</h4>
+          <p class="settings-note subscription-referral-note" data-i18n="朋友用你的推荐码绑卡订阅，可免费 30 天。朋友首次付款后，你获得一个月订阅额度。">朋友用你的推荐码绑卡订阅，可免费 30 天。朋友首次付款后，你获得一个月订阅额度。</p>
+          <div class="subscription-referral-row">
+            <code id="subscription-referral-code" class="subscription-referral-code"></code>
+            <button id="subscription-referral-copy" class="settings-action secondary" type="button" data-i18n="复制邀请">复制邀请</button>
+          </div>
+          <p id="subscription-referral-progress" class="settings-note muted" role="status" aria-live="polite"></p>
+        </div>
+        <div id="subscription-actions" class="subscription-actions" hidden>
+          <button id="subscription-portal" class="settings-action" type="button" hidden data-i18n="管理订阅">管理订阅</button>
+          <button id="subscription-refresh" class="settings-action secondary" type="button" hidden data-i18n="检查订阅">检查订阅</button>
+          <button id="subscription-logout" class="settings-action secondary" type="button" hidden data-i18n="退出登录">退出登录</button>
+        </div>
+        <p id="subscription-message" class="settings-note muted" role="status" aria-live="polite"></p>
+        <div id="subscription-guide-footer" class="subscription-guide-footer" hidden>
+          <button id="subscription-guide-check" class="settings-action secondary" type="button" hidden data-i18n="检查订阅">检查订阅</button>
+          <button id="subscription-guide-continue" class="settings-action" type="button" hidden data-i18n="继续点歌">继续点歌</button>
+        </div>
+      </section>
+      <section id="settings-about" class="settings-page settings-section" aria-labelledby="tab-settings-about" data-settings-page role="tabpanel" tabindex="0" hidden>
+        <h3 data-i18n="KaraHime · 歌罗姬">KaraHime · 歌罗姬</h3>
+        <p class="settings-note"><span data-i18n="版本">版本</span> <span id="app-version">__KAROKI_APP_VERSION__</span></p>
+        <p class="settings-note"><span data-i18n="官网">官网</span> <a class="about-website" href="https://karahime.space/" target="_blank" rel="noopener noreferrer">karahime.space</a></p>
+        <p class="settings-note"><a class="about-website" href="https://github.com/pengw0048/KaraHime-Client" target="_blank" rel="noopener noreferrer"><span data-i18n="客户端源码">客户端源码</span> · AGPL-3.0</a></p>
+        <a id="support-update" class="settings-action support-update" href="karahime://check-for-updates" hidden data-i18n="检查更新">检查更新</a>
+        <div id="china-mirror-setting" hidden>
+          <label class="checkbox-label" for="china-mirror"><input id="china-mirror" type="checkbox" disabled><span data-i18n="使用中国大陆安装源">使用中国大陆安装源</span></label>
+          <p class="settings-note muted" data-i18n="安装和更新组件时使用。">安装和更新组件时使用。</p>
+          <p id="china-mirror-status" class="settings-note muted" role="status"></p>
+        </div>
+        <section class="settings-section" aria-labelledby="support-heading">
+          <h3 id="support-heading" data-i18n="帮助与反馈">帮助与反馈</h3>
+          <a class="support-email" href="mailto:support@karahime.space">support@karahime.space</a>
+          <div class="support-actions">
+            <a id="support-report" class="settings-action" href="mailto:support@karahime.space" data-i18n="报告问题">报告问题</a>
+            <button id="support-copy" class="settings-action secondary" type="button" data-i18n="复制邮箱">复制邮箱</button>
+          </div>
+          <p id="support-status" class="settings-note" role="status" aria-live="polite"></p>
+        </section>
+        <section class="settings-section" aria-labelledby="community-heading">
+          <h3 id="community-heading" data-i18n="社区">社区</h3>
+          <div class="support-actions community-actions">
+            <a class="settings-action secondary" href="https://discord.gg/5Tkd6wpcMQ" target="_blank" rel="noopener noreferrer"><svg class="ui-icon brand-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg>Discord</a>
+            <button id="community-qq-copy" class="settings-action secondary" type="button" aria-label="复制 QQ 群号 732075008" data-i18n-aria-label="复制 QQ 群号 732075008"><svg class="ui-icon brand-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21.395 15.035a40 40 0 0 0-.803-2.264l-1.079-2.695c.001-.032.014-.562.014-.836C19.526 4.632 17.351 0 12 0S4.474 4.632 4.474 9.241c0 .274.013.804.014.836l-1.08 2.695a39 39 0 0 0-.802 2.264c-1.021 3.283-.69 4.643-.438 4.673.54.065 2.103-2.472 2.103-2.472 0 1.469.756 3.387 2.394 4.771-.612.188-1.363.479-1.845.835-.434.32-.379.646-.301.778.343.578 5.883.369 7.482.189 1.6.18 7.14.389 7.483-.189.078-.132.132-.458-.301-.778-.483-.356-1.233-.646-1.846-.836 1.637-1.384 2.393-3.302 2.393-4.771 0 0 1.563 2.537 2.103 2.472.251-.03.581-1.39-.438-4.673"/></svg><span data-i18n="QQ 群">QQ 群</span> 732075008<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="copy"><use href="/assets/lucide-sprite.svg#copy"></use></svg></button>
+          </div>
+          <p id="community-status" class="settings-note" role="status" aria-live="polite"></p>
+        </section>
+      </section>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="subscription-complete" class="settings-panel subscription-complete-panel" aria-labelledby="subscription-complete-heading">
+    <header class="settings-header">
+      <div class="subscription-complete-title">
+        <span class="subscription-complete-check" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" focusable="false" data-icon="check"><use href="/assets/lucide-sprite.svg#check"></use></svg></span>
+        <h2 id="subscription-complete-heading" data-i18n="订阅已生效">订阅已生效</h2>
+      </div>
+      <button id="subscription-complete-close" class="settings-close" type="button" aria-label="关闭" data-i18n-aria-label="关闭"><svg class="ui-icon button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="x"><use href="/assets/lucide-sprite.svg#x"></use></svg></button>
+    </header>
+    <div class="settings-body subscription-complete-body">
+      <section class="subscription-option" aria-labelledby="subscription-complete-referral-heading">
+        <h3 id="subscription-complete-referral-heading" class="subscription-complete-title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="gift"><use href="/assets/lucide-sprite.svg#gift"></use></svg><span data-i18n="邀请朋友">邀请朋友</span></h3>
+        <dl class="subscription-complete-benefits">
+          <div>
+            <dt data-i18n="朋友免费 30 天">朋友免费 30 天</dt>
+            <dd data-i18n="使用你的推荐码绑卡订阅">使用你的推荐码绑卡订阅</dd>
+          </div>
+          <div id="subscription-complete-credit">
+            <dt data-i18n="你得 1 个月订阅额度">你得 1 个月订阅额度</dt>
+            <dd data-i18n="朋友首次付款后到账">朋友首次付款后到账</dd>
+          </div>
+          <div id="subscription-complete-credit-limit" hidden>
+            <dt data-i18n="你的推荐奖励已达上限">你的推荐奖励已达上限</dt>
+            <dd data-i18n="按最近 12 个月计算">按最近 12 个月计算</dd>
+          </div>
+        </dl>
+        <div class="subscription-referral-row subscription-complete-share">
+          <div>
+            <p class="muted" data-i18n="你的推荐码">你的推荐码</p>
+            <code id="subscription-complete-code"></code>
+          </div>
+          <button id="subscription-complete-copy" class="settings-action secondary" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="copy"><use href="/assets/lucide-sprite.svg#copy"></use></svg><span data-i18n="复制邀请">复制邀请</span></button>
+        </div>
+        <p id="subscription-complete-message" class="settings-note" role="status"></p>
+      </section>
+      <p class="settings-note muted" data-i18n="之后也可在「设置 → 订阅」找到推荐码。">之后也可在「设置 → 订阅」找到推荐码。</p>
+      <button id="subscription-complete-continue" class="settings-action" type="button" autofocus>完成</button>
+    </div>
+  </dialog>
+  <dialog id="playlist-dialog" class="settings-panel picker-panel" aria-labelledby="playlist-dialog-heading">
+    <header class="settings-header"><h2 id="playlist-dialog-heading" data-i18n="加入歌单">加入歌单</h2><button id="playlist-close" class="settings-close" type="button" aria-label="关闭歌单选择" data-i18n-aria-label="关闭歌单选择"><svg class="ui-icon button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="x"><use href="/assets/lucide-sprite.svg#x"></use></svg></button></header>
+    <div class="settings-body picker-body">
+      <p id="playlist-target" class="picker-target" hidden></p>
+      <div id="playlist-choices" class="picker-choices" role="group" aria-label="歌单" data-i18n-aria-label="歌单"></div>
+      <p id="playlist-status" class="settings-note muted" role="status"></p>
+    </div>
+    <div class="picker-footer"><button id="playlist-new" class="picker-new" type="button" aria-haspopup="dialog" aria-controls="playlist-create-dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="plus"><use href="/assets/lucide-sprite.svg#plus"></use></svg><span data-i18n="新建歌单">新建歌单</span></button></div>
+  </dialog>
+  <dialog id="playlist-create-dialog" class="settings-panel picker-panel create-panel" aria-labelledby="playlist-create-heading">
+    <header class="settings-header"><h2 id="playlist-create-heading" data-i18n="新建歌单">新建歌单</h2><button id="playlist-create-close" class="settings-close" type="button" aria-label="关闭新建歌单" data-i18n-aria-label="关闭新建歌单"><svg class="ui-icon button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="x"><use href="/assets/lucide-sprite.svg#x"></use></svg></button></header>
+    <form id="playlist-create" class="settings-body playlist-create">
+      <label class="field-label" for="playlist-name" data-i18n="歌单名称">歌单名称</label><input id="playlist-name" maxlength="80" placeholder="给歌单起个名字" autocomplete="off" required autofocus data-i18n-placeholder="给歌单起个名字">
+      <p id="playlist-create-status" class="settings-note muted" role="status"></p>
+      <div class="create-actions"><button id="playlist-create-cancel" class="small-action" type="button" data-i18n="取消">取消</button><button id="playlist-create-submit" class="small-action" type="submit" data-i18n="新建">新建</button></div>
+    </form>
+  </dialog>
+  <dialog id="playlist-import-dialog" class="settings-panel picker-panel" aria-labelledby="playlist-import-heading">
+    <header class="settings-header">
+      <h2 id="playlist-import-heading" data-i18n="导入歌单">导入歌单</h2>
+      <button id="playlist-import-close" class="settings-close" type="button" aria-label="关闭导入歌单" data-i18n-aria-label="关闭导入歌单"><svg class="ui-icon button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/lucide-sprite.svg#x"></use></svg></button>
+    </header>
+    <form id="playlist-import-form" class="settings-body playlist-create">
+      <label class="field-label" for="playlist-import-url" data-i18n="YouTube / YouTube Music 歌单或 B 站收藏夹链接">YouTube / YouTube Music 歌单或 B 站收藏夹链接</label>
+      <div class="playlist-import-link">
+        <input id="playlist-import-url" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="2048" placeholder="粘贴分享链接" data-i18n-placeholder="粘贴分享链接" required autofocus>
+        <button id="playlist-import-preview" class="small-action" type="submit" data-i18n="预览歌单">预览歌单</button>
+      </div>
+      <p id="playlist-import-status" class="settings-note" role="status" tabindex="-1"></p>
+      <details id="playlist-import-help" class="playlist-import-help">
+        <summary data-i18n="YouTube 私密歌单怎么导入？">YouTube 私密歌单怎么导入？</summary>
+        <ol class="playlist-import-steps">
+          <li><span class="playlist-import-step" aria-hidden="true">✎</span><span><strong data-i18n="打开你创建的歌单">打开你创建的歌单</strong><span class="playlist-import-tip" data-i18n="YouTube 的可见性菜单在标题下方。YouTube Music 里点铅笔图标。">YouTube 的可见性菜单在标题下方。YouTube Music 里点铅笔图标。</span></span></li>
+          <li><span class="playlist-import-step" aria-hidden="true">⌄</span><span><span class="playlist-import-option"><strong data-i18n="不公开列出（Unlisted）">不公开列出（Unlisted）</strong><span aria-hidden="true">▾</span></span><span class="playlist-import-tip" data-i18n="选中并保存。期间，拿到链接的人可以查看歌单。">选中并保存。期间，拿到链接的人可以查看歌单。</span></span></li>
+          <li><span class="playlist-import-step" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" focusable="false"><use href="/assets/lucide-sprite.svg#copy"></use></svg></span><span data-i18n="复制分享链接，粘贴到上方。">复制分享链接，粘贴到上方。</span></li>
+          <li><span class="playlist-import-step" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" focusable="false"><use href="/assets/lucide-sprite.svg#check"></use></svg></span><span data-i18n="导入成功后，把原歌单改回「私享」。">导入成功后，把原歌单改回「私享」。</span></li>
+        </ol>
+        <div class="playlist-import-help-links">
+          <a href="https://support.google.com/youtube/answer/3127309" target="_blank" rel="noopener noreferrer" data-i18n="YouTube 帮助">YouTube 帮助</a>
+          <a href="https://support.google.com/youtubemusic/answer/7205933" target="_blank" rel="noopener noreferrer" data-i18n="YouTube Music 帮助">YouTube Music 帮助</a>
+        </div>
+      </details>
+      <details id="playlist-import-bilibili-help" class="playlist-import-help">
+        <summary data-i18n="B 站私密收藏夹怎么导入？">B 站私密收藏夹怎么导入？</summary>
+        <ol class="playlist-import-steps">
+          <li><span class="playlist-import-step" aria-hidden="true">✎</span><span data-i18n="打开你创建的收藏夹，从「⋯」菜单进入编辑。">打开你创建的收藏夹，从「⋯」菜单进入编辑。</span></li>
+          <li><span class="playlist-import-step" aria-hidden="true">✓</span><span><span class="playlist-import-option"><strong data-i18n="公开收藏夹">公开收藏夹</strong><span aria-hidden="true">✓</span></span><span class="playlist-import-tip" data-i18n="开启后保存。公开期间，其他人可以查看该收藏夹。">开启后保存。公开期间，其他人可以查看该收藏夹。</span></span></li>
+          <li><span class="playlist-import-step" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" focusable="false"><use href="/assets/lucide-sprite.svg#copy"></use></svg></span><span data-i18n="复制该收藏夹的分享链接或网页地址，粘贴到上方。">复制该收藏夹的分享链接或网页地址，粘贴到上方。</span></li>
+          <li><span class="playlist-import-step" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" focusable="false"><use href="/assets/lucide-sprite.svg#check"></use></svg></span><span data-i18n="导入成功后，关闭原收藏夹的公开设置。">导入成功后，关闭原收藏夹的公开设置。</span></li>
+        </ol>
+      </details>
+      <section id="playlist-import-results" aria-labelledby="playlist-import-name" hidden>
+        <h3 id="playlist-import-name" tabindex="-1" aria-describedby="playlist-import-count"></h3>
+        <p id="playlist-import-count" class="settings-note muted"></p>
+        <p id="playlist-import-missing" class="settings-note muted" hidden></p>
+        <p id="playlist-import-limit" class="settings-note muted" hidden data-i18n="只预览和导入歌单的前 500 项。">只预览和导入歌单的前 500 项。</p>
+        <ol id="playlist-import-entries"></ol>
+      </section>
+    </form>
+    <div class="picker-footer create-actions playlist-import-actions">
+      <button id="playlist-import-cancel" class="small-action" type="button" data-i18n="取消">取消</button>
+      <button id="playlist-import-save" class="small-action" type="button" data-i18n="导入歌单" disabled>导入歌单</button>
+    </div>
+  </dialog>
+  <dialog id="chart-dialog" class="settings-panel picker-panel" aria-labelledby="chart-dialog-heading">
+    <header class="settings-header"><h2 id="chart-dialog-heading" data-i18n="选择榜单">选择榜单</h2><button id="chart-close" class="settings-close" type="button" aria-label="关闭榜单选择" data-i18n-aria-label="关闭榜单选择"><svg class="ui-icon button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="x"><use href="/assets/lucide-sprite.svg#x"></use></svg></button></header>
+    <div class="settings-body picker-body"><div id="chart-choices" class="picker-choices chart-choices" role="group" aria-label="榜单" data-i18n-aria-label="榜单"></div></div>
+  </dialog>
+  <dialog id="onboarding-dialog" class="settings-panel resources-panel" aria-labelledby="onboarding-heading">
+    <header class="settings-header"><h2 id="onboarding-heading" data-i18n="欢迎使用 KaraHime">欢迎使用 KaraHime</h2></header>
+    <form id="onboarding-form" class="resources-body">
+      <h3 id="onboarding-sources-heading" data-i18n="视频来源">视频来源</h3>
+      <p class="settings-note muted" data-i18n="选择视频来源（至少一个）。">选择视频来源（至少一个）。</p>
+      <div class="search-source-choices" role="group" aria-labelledby="onboarding-sources-heading">
+        <label class="checkbox-label"><input type="checkbox" name="onboarding-provider" value="youtube" checked disabled>YouTube</label>
+        <label class="checkbox-label"><input type="checkbox" name="onboarding-provider" value="youtube_music" checked disabled>YouTube Music</label>
+        <label class="checkbox-label"><input type="checkbox" name="onboarding-provider" value="bilibili" checked disabled><span data-i18n="哔哩哔哩">哔哩哔哩</span></label>
+      </div>
+      <p id="onboarding-status" class="settings-note muted" role="status" aria-live="polite"></p>
+      <button id="onboarding-continue" class="settings-action" type="submit" disabled data-i18n="开始使用">开始使用</button>
+    </form>
+  </dialog>
+  <dialog id="resources-dialog" class="settings-panel resources-panel" aria-labelledby="resources-heading" aria-describedby="resources-description" tabindex="-1">
+    <header class="settings-header"><h2 id="resources-heading" data-i18n="正在检查必要资源…">正在检查必要资源…</h2></header>
+    <div class="resources-body">
+      <p id="resources-description" class="settings-note muted" role="status" aria-live="polite" data-i18n="准备完成后即可开始点歌。">准备完成后即可开始点歌。</p>
+      <p id="resources-size" class="settings-note" hidden></p>
+      <progress id="resources-progress" max="1" aria-label="必要资源下载进度" hidden data-i18n-aria-label="必要资源下载进度"></progress>
+      <p id="resources-progress-label" class="settings-note muted" hidden></p>
+      <button id="resources-download" class="settings-action" type="button" hidden disabled data-i18n="下载并开始">下载并开始</button>
+    </div>
+  </dialog>
+  <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

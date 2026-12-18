@@ -1,0 +1,80 @@
+name: Intel Mac
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  intel:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Verify native Intel macOS 15
+        run: |
+          sw_vers
+          uname -m
+          sysctl -n machdep.cpu.brand_string
+          test "$(uname -m)" = x86_64
+          test "$(sw_vers -productVersion | cut -d. -f1)" = 15
+          sysctl -n machdep.cpu.brand_string | grep -i intel
+
+      - name: Build the universal app and install the desktop runtime
+        run: |
+          sh scripts/build_launcher.sh "$RUNNER_TEMP/KaraHime.app" test
+          KARAHIME_APP_BUNDLE="$RUNNER_TEMP/KaraHime.app" sh scripts/setup.sh
+          . scripts/runtime_env.sh
+          uv sync $KARAHIME_UV_SYNC_ARGS --check --inexact
+
+      - name: Verify the packaged app
+        run: |
+          .venv/bin/python scripts/package_mac.py --app "$RUNNER_TEMP/KaraHime.app" \
+            --cloud-url http://127.0.0.1:8090 --output "$RUNNER_TEMP/test.zip"
+          ditto -x -k "$RUNNER_TEMP/test.zip" "$RUNNER_TEMP/unpacked"
+          app="$RUNNER_TEMP/unpacked/KaraHime.app"
+          codesign --verify --deep --strict --all-architectures "$app"
+          test ! -e "$app/Contents/Resources/project/.github"
+          for binary in MacOS/KaraHime Resources/karoki-mic-helper Resources/karahime-titlebar.dylib; do
+            archs=$(xcrun lipo -archs "$app/Contents/$binary")
+            echo "$binary $archs"
+            [[ "$archs" == *arm64* && "$archs" == *x86_64* ]]
+          done
+
+      - name: Exercise Chromium and live pitch without devices
+        run: |
+          . scripts/runtime_env.sh
+          .venv/bin/python - <<'PY'
+          import platform
+          import numpy as np
+          import onnxruntime
+          from playwright.sync_api import sync_playwright
+          from karoki.launcher import ServiceManager
+          from karoki.live_pitch import PitchStream, SAMPLE_RATE
+
+          assert platform.machine() == "x86_64" and ServiceManager().installed()
+          with sync_playwright() as pw:
+              browser = pw.chromium.launch(headless=True)
+              page = browser.new_page()
+              page.set_content("<title>KaraHime</title>")
+              assert page.title() == "KaraHime"
+              print("Chromium", browser.version)
+              browser.close()
+          stream = PitchStream()
+          stream.add(0, 0.5 * np.sin(2 * np.pi * 440 * np.arange(SAMPLE_RATE) / SAMPLE_RATE))
+          midi = np.nanmedian([pitch for _, pitch in stream.frames()])
+          print("ONNX Runtime", onnxruntime.__version__, "440 Hz MIDI", midi)
+          assert abs(midi - 69) < 0.2
+          PY
+
+      - name: Run client tests
+        run: |
+          . scripts/runtime_env.sh
+          uv sync --locked
+          test -x data/tools/mpv/mpv.app/Contents/MacOS/mpv
+          ffmpeg -version
+          .venv/bin/python -m pytest -q -rs

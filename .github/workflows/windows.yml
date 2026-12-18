@@ -1,0 +1,207 @@
+name: Windows client
+on:
+  workflow_dispatch:
+    inputs:
+      installer:
+        description: Build and test the Windows installer
+        type: boolean
+        default: false
+      search_check:
+        description: Include live search in installer tests (requires installer)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install uv==0.13.0
+      - run: uv sync --locked --no-build
+      - name: Install the same subtitle fonts as the Windows client
+        run: |
+          @'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, 'scripts')
+          from native.windows import runtime_setup
+          runtime_setup.CACHE.mkdir(parents=True, exist_ok=True)
+          fonts = Path("runtime/fonts")
+          fonts.mkdir(parents=True, exist_ok=True)
+          runtime_setup.install_fonts(fonts)
+          '@ | .venv/Scripts/python.exe -
+      - name: Check launcher, concurrent downloads and queue readiness
+        run: >-
+          .venv/Scripts/python.exe -m pytest -q --noconftest tests/test_desktop_platform.py
+          tests/test_pipeline_lyric_prefetch.py
+          tests/test_pipeline.py::test_cloud_preparation_installs_the_result_and_a_source_without_a_singer_is_its_own_accompaniment
+      - run: .venv/Scripts/python.exe -m playwright install chromium --only-shell
+      - run: |
+          @'
+          from tempfile import TemporaryDirectory
+          from playwright.sync_api import sync_playwright
+          with TemporaryDirectory() as profile, sync_playwright() as driver:
+              with driver.chromium.launch_persistent_context(profile, headless=True) as context:
+                  page = context.new_page()
+                  page.set_content("<title>KaraHime</title>")
+                  assert page.title() == "KaraHime"
+          '@ | .venv/Scripts/python.exe -
+  installer:
+    permissions:
+      contents: read
+      actions: read
+    if: inputs.installer
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        mainland: ['no', 'yes']
+    timeout-minutes: 25
+    env:
+      TEST_LIVE_SEARCH: ${{ inputs.search_check }}
+      TEST_MAINLAND: ${{ matrix.mainland }}
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install uv==0.13.0 pillow
+      - name: Build Windows bundle
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          python scripts\package_windows.py
+          if errorlevel 1 exit /b 1
+          cl /nologo /std:c++17 /EHsc /MT /utf-8 /I"dist\windows-downloads" /Fe:dist\windows\audio-test.exe tests\windows_audio.cpp crypt32.lib
+          if errorlevel 1 exit /b 1
+          dist\windows\audio-test.exe
+      - name: Compile per-user installer
+        run: |
+          $signature = Get-AuthenticodeSignature dist/windows/WebView2Setup.exe
+          if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notlike "*Microsoft Corporation*") { throw "Invalid Microsoft bootstrapper" }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp native/windows/installer.iss
+          if ($LASTEXITCODE) { throw "Setup build failed" }
+          $installer = Get-Item dist/*Setup.exe
+          $build = Get-Content dist/windows/app/windows-version.txt
+          $digest = (Get-FileHash $installer.FullName).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText("$pwd/dist/windows.txt", "KaraHime-Windows-x64 $build $digest")
+          if ((Get-Item dist/*Setup.exe).Length -gt 25MB) { throw "Runtime unexpectedly bundled" }
+      - name: Install, exercise the isolated application, and uninstall
+        run: |
+          $dest = "$env:RUNNER_TEMP\KaraHime 测试"
+          $setup = (Get-Item dist/*Setup.exe).FullName
+          $p = Start-Process $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dest`" /LOG=`"$env:RUNNER_TEMP\setup.log`"" -Wait -PassThru
+          if ($p.ExitCode) { Get-Content "$env:RUNNER_TEMP\setup.log" -Tail 15; throw "Install failed" }
+          $test = (Resolve-Path native/windows/smoke.py).Path
+          $manifest = (Resolve-Path native/windows/app.manifest).Path
+          $feed = (Resolve-Path dist/windows.txt).Path
+          $maintenance = (Resolve-Path native/windows/Maintenance.cs).Path
+          $desktop = (Resolve-Path native/windows/Desktop.cs).Path
+          $bootstrap = (Resolve-Path native/windows/Setup.cs).Path
+          $harness = (Resolve-Path tests/windows_desktop.cs).Path
+          Push-Location $dest
+          try {
+            if (Test-Path runtime/python/python.exe) { throw "Expected a cold install" }
+            & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /platform:x64 /codepage:65001 /main:DesktopTest "/win32manifest:$manifest" /out:desktop-test.exe /r:System.Management.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Microsoft.Web.WebView2.WinForms.dll /r:Microsoft.Web.WebView2.Core.dll /r:System.IO.Compression.FileSystem.dll /r:System.Web.Extensions.dll $desktop $bootstrap $maintenance $harness
+            if ($LASTEXITCODE) { throw "Could not compile desktop test" }
+            & .\desktop-test.exe maintenance $feed $setup
+            if ($LASTEXITCODE) { throw "Maintenance validation failed" }
+            & .\desktop-test.exe
+            if ($LASTEXITCODE) {
+              Get-Content data/controller/*.log -Tail 16 -ErrorAction SilentlyContinue
+              throw "Desktop launch failed"
+            }
+            $cold = Get-Content data/controller/setup.log
+            $prefs = Get-Content data/app-preferences.json -Raw | ConvertFrom-Json
+            if (!$prefs.onboarding_complete -or [bool]$prefs.use_china_mirror -ne ($env:TEST_MAINLAND -eq 'yes')) { throw "Lost setup preferences" }
+            $cold | Where-Object { $_ -match '^\[Setup\] (Verified|Retrying|Using)' -or $_ -match 'Downloading .* from https://' }
+            & .\runtime\python\python.exe -X utf8 runtime_setup.py --check
+            if ($LASTEXITCODE) { throw "Unexpected warm install prompt" }
+            $stages = $cold | Where-Object { $_ -like '*SetupStage*' }
+            $expected = 1..6 | ForEach-Object { "[SetupStage] $_/6" }
+            if (($stages -join ',') -ne ($expected -join ',')) { throw "Wrong stages: $stages" }
+            if (!(Test-Path data/tools/setup-state.json)) { throw "Missing setup state" }
+            $warm = & .\runtime\python\python.exe -X utf8 runtime_setup.py 2>&1
+            if ($LASTEXITCODE -or $warm) { throw "Unexpected reinstall: $warm" }
+            $module = 'runtime/python/Lib/site-packages/uvicorn/__init__.py'
+            Move-Item $module "$module.bak"
+            & .\runtime\python\python.exe -X utf8 runtime_setup.py --check
+            if ($LASTEXITCODE -ne 10) { throw "Missing startup package was not detected" }
+            Move-Item "$module.bak" $module
+            Remove-Item runtime/bin/node.exe
+            & .\runtime\python\python.exe -X utf8 runtime_setup.py --check
+            if ($LASTEXITCODE -ne 10) { throw "Expected component update" }
+            & .\desktop-test.exe repair
+            if ($LASTEXITCODE) { Get-Content data/controller/setup.log -Tail 16; throw "Update prompt failed" }
+            $repair = Get-Content data/controller/setup.log
+            $changed = $repair | Where-Object { "$_" -match '^\[Setup\] Installing ' }
+            if ("$changed" -ne "[Setup] Installing node" -or !(Test-Path runtime/bin/node.exe)) { throw "Bad repair: $repair" }
+            # WebView2 releases the profile lock asynchronously after the last window closes.
+            for ($attempt = 0; ; $attempt++) {
+              try { Move-Item data preserved -ErrorAction Stop; break }
+              catch { if ($attempt -ge 40) { throw }; Start-Sleep -Milliseconds 500 }
+            }
+            try {
+              & .\runtime\python\python.exe -X utf8 $test
+              if ($LASTEXITCODE) {
+                Get-Content data/controller/*.log -Tail 16 -ErrorAction SilentlyContinue
+                Get-Content data/controller/logs/*.log -Tail 10 -ErrorAction SilentlyContinue
+                throw "Installed app smoke failed"
+              }
+            } finally {
+              if (Test-Path data) { Move-Item data smoke-data }
+              Move-Item preserved data
+            }
+            if ($env:TEST_MAINLAND -eq 'no') {
+              & .\desktop-test.exe clear-downloads
+              if ($LASTEXITCODE -or (Test-Path runtime/python) -or !(Test-Path runtime/bin/microphone.exe)) { throw "Reset failed" }
+              & .\desktop-test.exe repair
+              if ($LASTEXITCODE) { throw "Could not reopen after reset" }
+            }
+          } finally { Pop-Location }
+          # Use disposable credentials on the isolated Windows runner.
+          $target = (Get-Content dist/windows/credential.iss | Where-Object { $_ -match '^#define CredentialTarget ' }).Split('"')[1]
+          cmdkey /generic:$target /user:fixture /pass:fixture
+          cmdkey /generic:KaraHime-unrelated-test /user:fixture /pass:fixture
+          if (!(cmdkey /list | Select-String -SimpleMatch $target)) { throw "Missing test credential" }
+          $p = Start-Process "$dest\unins000.exe" -ArgumentList "/VERYSILENT /NORESTART" -Wait -PassThru
+          if ((cmdkey /list | Select-String -SimpleMatch $target) -or !(cmdkey /list | Select-String -SimpleMatch 'KaraHime-unrelated-test')) { throw "Wrong credential cleanup" }
+          cmdkey /delete:KaraHime-unrelated-test
+          foreach ($entry in 'webview','media','assets','probes','controller\logs','controller\windows.log','controller\setup.log') {
+            if (Test-Path "$dest\data\$entry") { throw "Uninstall left $entry" }
+          }
+          if (!(Test-Path "$dest\data\app-preferences.json")) { throw "Uninstall removed preferences" }
+          if ($p.ExitCode -or (Test-Path "$dest\runtime") -or (Test-Path "$dest\KaraHime.exe") -or !(Test-Path "$dest\data\controller\queue.sqlite")) { throw "Uninstall failed" }
+      - uses: actions/upload-artifact@v4
+        if: matrix.mainland == 'no'
+        with:
+          name: Windows-setup-screens
+          path: |
+            ${{ runner.temp }}/setup-en.png
+            ${{ runner.temp }}/setup-zh.png
+            ${{ runner.temp }}/setup-update.png
+            ${{ runner.temp }}/setup-progress.png
+            ${{ runner.temp }}/setup-idle.jpg
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: matrix.mainland == 'no'
+        with:
+          name: Windows-x64
+          path: |
+            dist/*Setup.exe
+            dist/windows.txt
+          compression-level: 0
+          retention-days: 7

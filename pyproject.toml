@@ -1,0 +1,30 @@
+[project]
+name = "karahime"
+version = "3.2.1"
+description = "Local home karaoke with automatic lyrics and a shared controller"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.143.0",
+  "fonttools>=4.60",
+  # Newer ONNX Runtime releases no longer ship Intel Mac wheels.
+  "onnxruntime==1.23.2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+  "onnxruntime>=1.20,<2; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+  "opencc-python-reimplemented>=0.1.7",
+  "pillow>=11",
+  "playwright>=1.50",
+  "py3langid==0.4.0",
+  "pywin32>=310 ; sys_platform == 'win32'",
+  "qrcode>=8.2",
+  "requests>=2.32",
+  "swift-f0>=0.3,<0.4",
+  "uvicorn>=0.54.0",
+  "yt-dlp[default]>=2026.1.1",
+  "ytmusicapi>=1.11,<2",
+]
+
+[dependency-groups]
+dev = ["httpx>=0.28.1", "pytest>=8"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
