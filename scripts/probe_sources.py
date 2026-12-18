@@ -256,7 +256,7 @@ async def search(args: argparse.Namespace) -> int:
         with browser_lock():
             async with async_playwright() as playwright:
                 context = await playwright.chromium.launch_persistent_context(
-                    str(DATA / "browser"), headless=not args.headed, viewport={"width": 1440, "height": 1000},
+                    str(DATA / "browser"), headless=True, viewport={"width": 1440, "height": 1000},
                     timeout=30000, accept_downloads=False,
                 )
                 try:
@@ -766,7 +766,6 @@ def main() -> int:
     search_parser.add_argument("--limit", type=int, choices=range(1, 21), default=5)
     search_parser.add_argument("--language", choices=("zh", "ja", "en", "fr"))
     search_parser.add_argument("--timeout", type=int, choices=range(5, 61), default=25)
-    search_parser.add_argument("--headed", action="store_true", help="Show the dedicated application browser")
     media_parser = commands.add_parser("media", help="Download only a selected result from a saved search")
     media_parser.add_argument("search_id")
     media_parser.add_argument("--provider", choices=PROVIDERS, required=True)

@@ -42,13 +42,13 @@ fi
 printf '[SetupStage] 3/6\n' >&2
 printf '[Setup] Preparing the application search browser.\n' >&2
 if [ "$KARAHIME_USE_CHINA_MIRROR" = true ] &&
-   PLAYWRIGHT_DOWNLOAD_HOST="$KARAHIME_DEPENDENCIES_URL/playwright" .venv/bin/playwright install chromium; then
+   PLAYWRIGHT_DOWNLOAD_HOST="$KARAHIME_DEPENDENCIES_URL/playwright" .venv/bin/playwright install chromium --only-shell; then
   :
 else
   if [ "$KARAHIME_USE_CHINA_MIRROR" = true ]; then
     printf '[Setup] Retrying Chromium from the standard Playwright CDN.\n' >&2
   fi
-  .venv/bin/playwright install chromium
+  .venv/bin/playwright install chromium --only-shell
 fi
 printf '[SetupStage] 4/6\n' >&2
 printf '[Setup] Preparing the local player.\n' >&2
@@ -57,7 +57,7 @@ printf '[SetupStage] 5/6\n' >&2
 printf '[Setup] Removing resources that earlier versions downloaded.\n' >&2
 .venv/bin/python -m karoki.required_resources
 # Downloaded packages (the installed ones are in .venv) and the Japanese tools of versions that prepared songs here.
-# A source checkout keeps them: its job code and tests use them.
+# Keep local resources in source checkouts.
 if [ ! -e .git ]; then
   uv cache clean --quiet || printf '[Setup] The package cache could not be removed.\n' >&2
   # A folder reached through a link belongs to another installation.
@@ -99,7 +99,11 @@ from playwright.sync_api import sync_playwright
 from karoki.required_resources import finish_setup
 root = Path.cwd()
 with sync_playwright() as playwright:
-    chromium = Path(playwright.chromium.executable_path)
+    browsers = Path(os.environ["PLAYWRIGHT_BROWSERS_PATH"])
+    # Playwright reports full Chrome's path even for a shell-only installation.
+    build = Path(playwright.chromium.executable_path).relative_to(browsers).parts[0]
+    shell = browsers / build.replace("chromium-", "chromium_headless_shell-")
+    chromium = next(shell.glob("*/chrome-headless-shell"))
 finish_setup(root, chromium, root / "data/tools/mpv/mpv.app/Contents/MacOS/mpv", os.environ["KARAHIME_MIC_SETUP_STATUS"])
 PY
 printf '[Setup] KaraHime is ready. Runtime and processing resources are installed.\n' >&2
