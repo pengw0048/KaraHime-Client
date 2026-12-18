@@ -2,7 +2,27 @@
 
 A desktop karaoke player for macOS and Windows. Search and queue songs from a browser, sing with timed subtitles, record and score locally, and control playback from a phone on the same network.
 
-Song preparation uses the hosted KaraHime service. It sends the selected audio and lyric candidates for processing. An account and access to the service are required for cloud features. The code license does not include service access. Set `KAROKI_CLOUD_URL` to use a compatible HTTPS service or an HTTP origin on loopback.
+## Architecture
+
+The macOS and Windows desktop client is open source under [AGPL-3.0-only](LICENSE). The KaraHime team hosts and operates the closed-source server. This repository includes the client build and signing tools. It does not include the server, model weights or credentials.
+
+| Component | Responsibilities | Source |
+| --- | --- | --- |
+| Desktop app | Runs the local controller, manages the queue and cache, plays media, displays lyrics, records and scores singing | [Python](karoki), [native code](native) |
+| Browser and phone remote | Connect to the desktop app over the local network to search, queue songs and control playback | [Web interface](web) |
+| Hosted service | Handles accounts and subscriptions, separates vocals from accompaniment and aligns lyrics | Closed source |
+
+### What happens when I queue a song?
+
+1. The [local controller](karoki/controller.py) sends the selection to the [preparation pipeline](karoki/pipeline.py).
+2. When cloud processing is needed, the [cloud client](karoki/cloud_song.py) checks for cached results and uploads missing inputs, including the song audio and candidate lyrics. The desktop app downloads the results for playback.
+3. The [player](karoki/player.py) plays the song on your computer. Microphone recording and live scoring run locally.
+
+### Can I self-host KaraHime?
+
+You can build and run the desktop client yourself. This repository alone cannot run the full service. Cloud features require an account and access to the hosted service. The client license does not grant a subscription.
+
+For development against a compatible service, set `KAROKI_CLOUD_URL` to its HTTPS origin or a loopback HTTP origin.
 
 ## Development
 
