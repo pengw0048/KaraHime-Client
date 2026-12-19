@@ -57,6 +57,9 @@ class MpvPlayer:
         self._log = None
         self._lifeline = None
         self._output_uid = None
+        self._last_position = None
+        self._reopened_at = None
+        self._stalled_audio = None
         self._route_blocked = False
         self._route_resume_mute = False
         self._fullscreen = False
@@ -271,6 +274,8 @@ class MpvPlayer:
              pitch_semitones: int | None = None, sync_offset_ms: int | None = None,
              normalization_gain_db: float = 0.0, pure_instrumental: str | None = None,
              accompaniment_mode: str = "instrumental") -> None:
+        self._last_position = None
+        self._reopened_at = None
         self._hidden_video = None  # a new file brings its own video track
         normalization_filter = audio_filter(normalization_gain_db)
         if vocal_mode not in VOCAL_MODES:
@@ -465,6 +470,8 @@ class MpvPlayer:
         self.command("set_property", "af", audio_filter(self._normalization_gain_db))
 
     def pause(self, paused: bool) -> None:
+        self._last_position = None
+        self._reopened_at = None
         self.command("set_property", "pause", paused)
 
     def seek(self, position_s: float) -> None:
@@ -473,6 +480,8 @@ class MpvPlayer:
         duration = self.property("duration")
         if duration is not None and position_s > duration:
             raise ValueError("Seek position exceeds the song duration")
+        self._last_position = None
+        self._reopened_at = None
         self.command("seek", position_s, "absolute+exact")
 
     def set_volume(self, volume: float) -> None:
@@ -608,6 +617,39 @@ class MpvPlayer:
     def showing_idle_image(self) -> bool:
         return self._idle_image and bool(self.process and self.process.poll() is None)
 
+    def _check_audio_progress(self, position):
+        """A disconnected output can leave mpv responsive with both clocks frozen."""
+        # Reopening can drain a fraction of a second of queued audio even
+        # when the device is still stalled. Do not loop on that small jump.
+        if self._reopened_at is not None and position is not None:
+            if abs(position - self._reopened_at) < 1:
+                return
+            self._reopened_at = None
+        if position is None or position != self._last_position:
+            self._last_position = position
+            self._stalled_audio = None
+            return
+        # Only probe audio on repeated video timestamps. A still frame can
+        # legitimately last several seconds while the soundtrack advances.
+        audio = self.property("audio-pts")
+        if audio is None or self.property("seeking", True) or self.property("paused-for-cache", True):
+            self._stalled_audio = None
+            return
+        now = time.monotonic()
+        if self._stalled_audio is None or self._stalled_audio[0] != audio:
+            self._stalled_audio = (audio, now)
+            return
+        since = self._stalled_audio[1]
+        if now - since >= 2:
+            # Try once until playback advances. Keep the selected device and tracks.
+            self._reopened_at = position
+            self._stalled_audio = None
+            logging.getLogger(__name__).warning("Playback clocks stalled, reopening audio output")
+            try:
+                self.command("ao-reload")
+            except (RuntimeError, OSError):
+                logging.getLogger(__name__).warning("Could not reopen audio output")
+
     def state(self) -> dict:
         if not self.process or self.process.poll() is not None:
             return {"status": "failed" if self.error or self.process else "idle", "vocal_mode": self.vocal_mode,
@@ -624,12 +666,15 @@ class MpvPlayer:
         pitch, delay = self.property("pitch"), self.property("audio-delay")
         semitones = round(12 * math.log2(pitch)) if isinstance(pitch, (int, float)) and pitch > 0 and math.isfinite(pitch) else None
         offset_ms = round(delay * 1000) if isinstance(delay, (int, float)) and math.isfinite(delay) else None
+        position = self.property("time-pos")
+        eof = self.property("eof-reached", False)
+        self._check_audio_progress(None if idle or paused or eof or self._route_blocked else position)
         return {"status": "idle" if idle else ("paused" if paused else "playing"),
                 "lyrics_visible": self.property("sub-visibility", self._lyrics_visible),
                 "available_vocal_modes": [mode for mode in VOCAL_MODES if mode in self.track_ids],
-                "vocal_mode": self.vocal_mode, "position_s": self.property("time-pos"),
+                "vocal_mode": self.vocal_mode, "position_s": position,
                 "accompaniment_mode": self.accompaniment_mode,
-                "duration_s": self.property("duration"), "eof": self.property("eof-reached", False),
+                "duration_s": self.property("duration"), "eof": eof,
                 "volume": max(0, min(130, self.property("volume", 100))),
                 "pitch_semitones": semitones, "sync_offset_ms": offset_ms,
                 "normalization_gain_db": self._normalization_gain_db,
