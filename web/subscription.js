@@ -26,14 +26,8 @@
   let selectedPlan = "monthly";
   let offer = null;
 
-  function describeOffer(value) {
-    if (value.kind === "free") return t("永久免费，无需绑卡。");
-    if (value.kind === "referral") return t("推荐码可用，绑卡后免费试用 30 天。");
-    const saving = value.percent_off ? t("减免 {0}%", [value.percent_off])
-      : t("减免 ${0}", [(value.amount_off / 100).toFixed(2)]);
-    const discount = value.duration === "once" ? t("首期{0}", [saving])
-      : value.duration === "repeating" ? t("前 {0} 个月{1}", [value.months, saving]) : t("每期{0}", [saving]);
-    return value.trial_days ? t("免费试用 7 天，之后{0}。", [discount]) : discount;
+  function priceLabel(cents) {
+    return "$" + (cents % 100 ? (cents / 100).toFixed(2) : cents / 100);
   }
 
   let trialTimer = null;
@@ -65,7 +59,7 @@
     checkout_expired: "购买页面已过期，请再次点击购买。",
     already_subscribed: "此账号已有订阅，请稍后重试。",
     trial_already_used: "此邮箱已使用过 24 小时体验，可开通订阅。",
-    invalid_promotion_code: "此码不可用。请检查拼写；推荐码仅限首次订阅，且不能使用自己的推荐码。",
+    invalid_promotion_code: "此码不可用。请检查拼写；推荐码仅限首次订阅或首购，且不能使用自己的推荐码。",
     invalid_billing_plan: "请选择有效的订阅方案。",
     yearly_plan_unavailable: "年付订阅暂时不可用，请稍后重试或选择月付。",
     invalid_yearly_price: "年付订阅暂时不可用，请稍后重试或选择月付。",
@@ -234,7 +228,7 @@
     if (!checkoutConfirmed() || !subscriptionSettingsOpen() || document.visibilityState === "hidden") return;
     checkoutAccountId = null;
     stopBillingWatch();
-    // The prepaid summary already displays the new expiry. Referral credits apply only to subscriptions.
+    // The prepaid summary already displays the new expiry.
     if (state.subscription.status === "prepaid") return;
     const referral = state.subscription.referral;
     if (!referral?.code) return;
@@ -301,32 +295,66 @@
     const yearlyAvailable = Array.isArray(state?.plans) && state.plans.some((plan) => plan?.id === "yearly");
     const checkoutTrial = subscription.checkout_trial_eligible === true;
     if (!yearlyAvailable) selectedPlan = "monthly";
+    const input = node("subscription-promotion-code");
+    const canUseCode = canCheckout || wallet;
+    if (!canUseCode || offer?.account !== state?.account?.id || offer?.code !== input.value.trim()) offer = null;
+    if (!canUseCode) {
+      node("subscription-promotion").open = false;
+      input.value = "";
+    }
+    node("subscription-promotion").hidden = !canUseCode;
+    input.disabled = !state?.billing_configured;
+    node("subscription-offer").hidden = !offer;
+    node("subscription-redeem").textContent = offer ? t("移除") : t("使用");
+    node("subscription-redeem").disabled = busy || !state?.billing_configured;
+    const free = offer?.kind === "free";
+    const referralOffer = offer?.kind === "referral";
+    const prices = offer?.prices;
+    if (prices && (prices[selectedPlan] == null || (prepaid && prices[selectedPlan] === 0))) {
+      selectedPlan = prices.monthly > 0 || (!prepaid && prices.monthly === 0) ? "monthly" : "yearly";
+    }
+    node("subscription-year-saving").hidden = !!prices;
+    const cardOnly = free || prices?.[selectedPlan] === 0;
     node("subscription-billing-options").hidden = !canCheckout && !wallet;
-    node("subscription-billing-heading").hidden = !checkoutTrial || wallet;
+    node("subscription-billing-heading").hidden = wallet || !(checkoutTrial || free || referralOffer);
+    node("subscription-billing-heading").textContent = free ? t("永久免费，无需绑卡。")
+      : referralOffer ? t("30 天免费体验，然后：") : checkoutTrial ? t("7 天免费体验，然后：") : "";
+    const terms = node("subscription-terms");
+    terms.textContent = !prepaid && offer?.duration === "once" ? t("订阅仅首期优惠，之后按原价续费。")
+      : !prepaid && offer?.duration === "repeating" ? t("订阅前 {0} 个月享优惠，之后按原价续费。", [offer.months]) : "";
+    terms.hidden = !terms.textContent;
     node("subscription-plan-step").hidden = !wallet;
     node("subscription-billing-options").classList.toggle("has-wallet", wallet);
     node("subscription-payments").hidden = !wallet;
     for (const method of ["wechat", "alipay"]) {
       const button = node(`subscription-${method}`);
       button.hidden = !wallet || subscription[`${method}_available`] !== true;
-      button.disabled = button.hidden || busy || !state?.billing_configured;
+      button.disabled = button.hidden || busy || cardOnly || !state?.billing_configured;
     }
     node("subscription-card").hidden = node("subscription-card-row").hidden = !canCheckout;
     node("subscription-card").disabled = !wallet || !canCheckout || busy || !state?.billing_configured;
     if (wallet) {
       const days = selectedPlan === "yearly" ? 365 : 30;
       node("subscription-duration").textContent = prepaid ? `从到期日顺延 ${days} 天` : `购买 ${days} 天`;
-      node("subscription-bonus").hidden = !checkoutTrial;
+      node("subscription-bonus").hidden = !checkoutTrial || cardOnly;
+      node("subscription-bonus-days").textContent = referralOffer ? "首购赠 30 天" : "首购赠 7 天";
+      node("subscription-no-renewal").hidden = cardOnly;
+      if (cardOnly) node("subscription-duration").textContent = free ? "无需付款，请在下方确认开通" : "此优惠仅适用于银行卡订阅";
+      node("subscription-card").textContent = free ? "确认开通" : "银行卡";
       const renewal = selectedPlan === "yearly" ? "按年自动续费" : "按月自动续费";
-      node("subscription-card-note").textContent = checkoutTrial
+      node("subscription-card-note").textContent = free ? t("永久免费，无需绑卡。")
+        : referralOffer ? `免费试用 30 天，之后${renewal}` : checkoutTrial
         ? `免费试用 7 天，之后${renewal}` : `${renewal}，可随时取消`;
     }
-    node("subscription-billing-heading").textContent = checkoutTrial ? t("7 天免费体验，然后：") : "";
     ["monthly", "yearly"].forEach((plan) => {
       const button = node(`subscription-checkout-${plan}`);
       const available = plan === "monthly" || yearlyAvailable;
       button.hidden = (!canCheckout && !wallet) || !available;
-      button.disabled = busy || button.hidden || !state?.billing_configured;
+      const amount = prices?.[plan];
+      node(`subscription-old-${plan}`).hidden = amount == null;
+      node(`subscription-price-${plan}`).textContent = priceLabel(amount ?? (plan === "monthly" ? 990 : 9900));
+      button.disabled = busy || button.hidden || !state?.billing_configured || (!!prices && amount == null)
+        || (prepaid && amount === 0);
       if (wallet) button.setAttribute("aria-pressed", String(selectedPlan === plan));
       else button.removeAttribute("aria-pressed");
     });
@@ -363,34 +391,11 @@
     node("subscription-account-email").hidden = !account;
     node("subscription-account-email").textContent = account ? state.account.email : "";
     const referral = subscription.referral;
-    node("subscription-referral").hidden = !referral?.code || canCheckout || prepaid;
+    node("subscription-referral").hidden = !referral?.code || canCheckout;
     node("subscription-referral-code").textContent = referral?.code || "";
     node("subscription-referral-progress").textContent = !referral?.code ? ""
-      : referral.rewarded >= referral.limit ? t("近 12 个月已获得 {0} 个月，达到上限。朋友仍可免费 30 天。", [referral.limit])
-      : t("近 12 个月已获得 {0}/{1} 个月。", [referral.rewarded, referral.limit]);
-    node("subscription-promotion").hidden = !canCheckout;
-    node("subscription-promotion-wallet-note").hidden = !wallet;
-    node("subscription-promotion-note").hidden = wallet;
-    const input = node("subscription-promotion-code");
-    if (!canCheckout || offer?.account !== state?.account?.id || offer?.plan !== selectedPlan
-        || offer?.code !== input.value.trim()) offer = null;
-    input.disabled = !state?.billing_configured;
-    node("subscription-offer").hidden = !offer;
-    node("subscription-offer").textContent = offer ? "✓ " + describeOffer(offer) : "";
-    node("subscription-offer-checkout").hidden = !offer;
-    node("subscription-offer-checkout").disabled = busy;
-    node("subscription-offer-checkout").textContent = selectedPlan === "yearly" ? t("继续年付订阅") : t("继续月付订阅");
-    node("subscription-redeem").textContent = offer ? t("移除") : t("使用");
-    if (offer) {
-      node("subscription-billing-heading").hidden = true;
-      if (wallet) node("subscription-card-note").textContent = offer.kind === "free"
-        ? t("永久免费，无需绑卡。") : selectedPlan === "yearly" ? "按年自动续费，可随时取消" : "按月自动续费，可随时取消";
-    }
-    node("subscription-redeem").disabled = busy || !state?.billing_configured;
-    if (!canCheckout) {
-      node("subscription-promotion").open = false;
-      node("subscription-promotion-code").value = "";
-    }
+      : referral.rewarded >= referral.limit ? t("近 12 个月已获得 {0} 次奖励，达到上限。朋友仍可免费 30 天。", [referral.limit])
+      : t("近 12 个月已获得 {0}/{1} 次奖励。", [referral.rewarded, referral.limit]);
     node("subscription-message").hidden = !node("subscription-message").textContent;
     node("subscription-summary").hidden = !error && (canCheckout && !cardless && !trialExpired
       || commercial && !account && !!state.cloud_configured);
@@ -671,16 +676,14 @@
         render();
         return;
       }
-      return cardCheckout(plan);
+      return checkout(plan);
     });
   });
   for (const method of ["wechat", "alipay", "card"]) {
     const button = node(`subscription-${method}`);
     button.addEventListener("click", () => {
       if (!emailAccount() || !showWallet() || button.hidden || button.disabled) return;
-      if (method === "card") return cardCheckout(selectedPlan);
-      const body = { plan: selectedPlan, method: method === "wechat" ? "wechat_pay" : method };
-      return openBilling("/checkout", "已打开付款页面，完成后回到这里即可。", body);
+      return checkout(selectedPlan, method === "wechat" ? "wechat_pay" : method);
     });
   }
   function previewCode(plan) {
@@ -689,24 +692,26 @@
     selectedPlan = plan;
     return perform(async () => {
       const result = await request("/promotion", { promotion_code: code, plan });
-      offer = { ...result, account, code, plan };
+      if (state.subscription.status === "prepaid" && !Object.values(result.prices || {}).some(amount => amount > 0)) {
+        throw new Error(t("此码不适用于续购月卡或年卡。"));
+      }
+      offer = { ...result, account, code };
       node("subscription-promotion").open = true;
     });
   }
 
-  function cardCheckout(plan) {
+  function checkout(plan, method = "card") {
     const code = node("subscription-promotion-code").value.trim();
-    if (code && (offer?.code !== code || offer.plan !== plan)) return previewCode(plan);
+    if (code && offer?.code !== code) return previewCode(plan);
     const body = { plan };
     if (code) body.promotion_code = code;
-    return openBilling("/checkout", t("已打开订阅页面，完成后回到这里即可。"), body);
+    if (method !== "card") body.method = method;
+    return openBilling("/checkout", method === "card" ? t("已打开订阅页面，完成后回到这里即可。")
+      : "已打开付款页面，完成后回到这里即可。", body);
   }
 
   node("subscription-promotion-code").addEventListener("input", () => {
     if (offer) render();
-  });
-  node("subscription-offer-checkout").addEventListener("click", () => {
-    if (offer) return cardCheckout(selectedPlan);
   });
   node("subscription-promotion-form").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -722,7 +727,7 @@
   async function copyReferral(code, message) {
     if (!code) return;
     try {
-      await navigator.clipboard.writeText(t("我在用 KaraHime 在家唱 K。下载：https://karahime.space/ 。登录后在“设置 → 订阅 → 有优惠码或推荐码？”输入 {0}，绑卡订阅可免费 30 天。", [code]));
+      await navigator.clipboard.writeText(t("我在用 KaraHime 在家唱 K。下载：https://karahime.space/ 。登录后在“设置 → 订阅 → 有优惠码或推荐码？”输入 {0}，首次绑卡订阅可试用 30 天，首购月卡或年卡可多用 30 天。", [code]));
       message.textContent = t("邀请已复制，发给朋友即可。");
     } catch {
       message.textContent = t("无法复制，请选中上方推荐码手动复制。");

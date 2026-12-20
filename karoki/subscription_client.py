@@ -624,12 +624,18 @@ class SubscriptionClient:
                                body={"promotion_code": code, "plan": plan})
             if offer.get("kind") not in ("free", "referral", "discount"):
                 raise SubscriptionError("cloud_response_invalid")
-            return {key: offer[key] for key in ("kind", "trial_days", "percent_off", "amount_off", "duration", "months")
+            if offer["kind"] != "referral":
+                prices = offer.get("prices")
+                if (not isinstance(prices, dict) or not prices or not prices.keys() <= {"monthly", "yearly"}
+                        or any(type(value) is not int or value < 0 for value in prices.values())
+                        or (offer["kind"] == "free" and any(prices.values()))):
+                    raise SubscriptionError("cloud_response_invalid")
+            return {key: offer[key] for key in ("kind", "trial_days", "prices", "duration", "months")
                     if key in offer}
 
     def open_billing(self, action: str, promotion_code: str | None = None, plan: str = "monthly",
                      method: str = "card") -> dict:
-        if method not in ("card", "wechat_pay", "alipay") or (method != "card" and (action != "checkout" or promotion_code)):
+        if method not in ("card", "wechat_pay", "alipay") or (method != "card" and action != "checkout"):
             raise SubscriptionError("invalid_billing_action", 400)
         if action not in {"checkout", "portal"}:
             raise SubscriptionError("invalid_billing_action", 400)
