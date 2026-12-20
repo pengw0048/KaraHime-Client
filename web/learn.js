@@ -9,7 +9,9 @@
           download_failed: "人声下载失败，请检查网络和登录状态。", retryDownload: "重新下载", unavailable: "这首歌暂时无法学唱，需要分离出的人声和逐字时间的歌词，且歌曲不超过 10 分钟。",
           failed: "学唱准备失败，请退出后重试。", cloud: "学唱需要歌罗姬云服务：请检查登录、订阅和网络，然后退出重试。", start: "开始", stop: "暂停", prev: "上一句", next: "下一句", exit: "退出学唱",
           jianpu: "简谱", staff: "五线谱", metronome: "节拍器", lights: "节拍灯",
-          countIn: "预备拍", countHint: "仅在跟伴奏演唱前倒数并播放提示音，最多三拍",
+          countIn: "预备拍", settings: "练习设置", grouping: "练习分段", length: "每段长度", unit: "小节", unitOne: "小节", sectionOne: "每段 1 小节", section: "每段 {0} 小节",
+          display: "谱面与节拍", notation: "谱面", smart: "智能", full: "完整一小节", off: "关闭", one: "1 拍", beats: "{0} 拍",
+          summary: "{0}预备拍", noCount: "无预备拍", level: "音量", guideLabel: "原唱",
           padded: "前后缓冲", auto: "自动进入下一句", steps: "每句练习流程", lines: "歌词", reset: "恢复默认流程",
           flowHint: "每句按顺序执行，可拖动调整。", addStep: "＋ 添加步骤", stepsFull: "最多 {0} 个步骤",
           paddedHint: "每句开始前提前 1.5 秒播放，结束后延后 0.6 秒", autoHint: "一句完成后自动进入下一句",
@@ -27,7 +29,9 @@
           failed: "Learn mode could not be prepared. Exit and try again.",
           cloud: "Learn mode needs the KaraHime cloud service. Check sign-in, subscription and network, then exit and try again.", start: "Start", stop: "Pause", prev: "Previous", next: "Next",
           exit: "Exit", jianpu: "Numbers", staff: "Staff", metronome: "Metronome", lights: "Beat lights",
-          countIn: "Count-in", countHint: "Count down with up to three clicks before singing only",
+          countIn: "Count-in", settings: "Settings", grouping: "Practice by", length: "Section length", unit: "bars", unitOne: "bar", sectionOne: "1 bar", section: "{0} bars",
+          display: "Score and beat", notation: "Score", smart: "Smart", full: "Full bar", off: "Off", one: "1 beat", beats: "{0} beats",
+          summary: "{0} count-in", noCount: "No count-in", level: "Volume", guideLabel: "Vocals",
           padded: "Lead-in and tail", auto: "Advance automatically", steps: "Practice flow per line", lines: "Lyrics",
           flowHint: "Runs in order for each line. Drag to reorder.", addStep: "＋ Add a step", stepsFull: "At most {0} steps",
           paddedHint: "Start 1.5 s before each line and stop 0.6 s after it", autoHint: "Move on to the next line when one is done",
@@ -54,7 +58,7 @@
   };
   const STEP_WORD = { listen: "listen", vocals: "vocals", melody: "melody", wait: "wait", sing: "sing", replay: "replay", score: "score", retry: "retryStep" };
   const LIMITS = { wait: [0, 10, 0.5, "seconds"], score: [0, 10, 0.5, "seconds"], retry: [0, 100, 5, "points"] };
-  const SLIDERS = { melody: [200, 100, "volume"], vocals: [200, 100, "vocalVolume"], sing: [100, 0, "guide"] };  // max, default, label
+  const SLIDERS = { melody: [200, 100, "volume", "level"], vocals: [200, 100, "vocalVolume", "level"], sing: [100, 0, "guide", "guideLabel"] };  // max, default, accessible name, short label
   const MAX_STEPS = 20;  // the controller refuses a longer flow
   const view = { learn: null, sheet: null, line: -1, signature: "", interactive: false, staffNotes: [], notation: load("notation", "jianpu"),
                  beat: load("beat", "lights") === "off" ? "off" : "lights", metronome: load("metronome", "") === "1", verdictKey: "", sheetKey: "",
@@ -86,12 +90,29 @@
   const root = el("div"); root.id = "learn"; root.hidden = true;
   root.innerHTML = `<header><div class="title"><b class="line"></b><span class="status" role="status"></span></div>
     <div class="group"><button class="prev"></button><button class="run primary"></button><button class="next"></button></div>
-    <div class="group"><button class="notation"></button><button class="beat-mode"></button><button class="metronome"></button><button class="exit"></button></div></header>
+    <button class="exit"></button></header>
     <main><div class="lane-space"></div><canvas class="beat"></canvas><div class="verdict-box"></div><div id="learn-sheet"></div></main>
     <aside><div class="panel-top">
-    <div class="group grouping"><button class="by-line"></button><button class="by-bar"></button>
-      <input class="bars" type="number" min="1" step="1" required></div>
-    <div class="toggles"><button class="count-in"></button><button class="padded"></button><button class="auto"></button></div>
+    <details class="settings">
+      <summary><b data-word="settings"></b><span class="brief"></span></summary>
+      <h2 data-word="grouping"></h2>
+      <div class="group grouping"><button class="by-line"></button><button class="by-bar"></button></div>
+      <div class="length"><span data-word="length"></span><div class="stepper">
+        <button class="minus">−</button><input class="bars" type="number" min="1" step="1" required>
+        <span class="unit"></span><button class="plus">+</button></div></div>
+      <h2 data-word="display"></h2>
+      <label><span data-word="notation"></span><select class="notation">
+        <option value="jianpu" data-word="jianpu"></option><option value="staff" data-word="staff"></option></select></label>
+      <label><span data-word="lights"></span><input type="checkbox" class="beat-mode"></label>
+      <label><span data-word="metronome"></span><input type="checkbox" class="metronome"></label>
+      <label><span data-word="countIn"></span><select class="count-in">
+        <option value="smart" data-word="smart"></option><option value="full" data-word="full"></option>
+        <option value="1" data-word="one"></option><option value="2"></option><option value="3"></option><option value="4"></option>
+        <option value="" data-word="off"></option></select></label>
+      <hr>
+      <label><span data-word="padded"></span><input type="checkbox" class="padded"></label>
+      <label><span data-word="auto"></span><input type="checkbox" class="auto"></label>
+    </details>
     <h2 class="steps-title"></h2><p class="flow-hint"></p><ol class="steps"></ol><button class="reset"></button></div>
     <h2 class="lines-title"></h2><ul class="lines"></ul></aside>`;
   document.body.prepend(root);
@@ -105,6 +126,10 @@
   document.addEventListener("click", event => {
     if (!event.target.closest?.("#learn .add-row")) { view.addOpen = false; q(".add-menu")?.setAttribute("hidden", ""); }
   });
+  const settings = q(".settings");
+  settings.ontoggle = () => {
+    if (!settings.open) q(".lines .sel")?.scrollIntoView({ block: "nearest" });
+  };
   const bars = q(".bars");
   q(".by-line").onclick = () => post({ action: "settings", bars: 0 });
   q(".by-bar").onclick = () => post({ action: "settings", bars: Number(bars.value) });
@@ -113,13 +138,16 @@
     if (!bars.validity.valid) { bars.value = view.learn.bars; return; }
     post({ action: "settings", bars: bars.valueAsNumber });
   };
-  q(".count-in").onclick = () => {
-    if (!view.learn.count_in && !window.webkit?.messageHandlers?.stage) audio();
-    post({ action: "settings", count_in: !view.learn.count_in });
+  q(".minus").onclick = () => { bars.stepDown(); bars.onchange(); };
+  q(".plus").onclick = () => { bars.stepUp(); bars.onchange(); };
+  const count = q(".count-in");
+  count.onchange = () => {
+    if (count.value && !window.webkit?.messageHandlers?.stage) audio();
+    post({ action: "settings", count_in: count.value || false });
   };
   q(".padded").onclick = () => post({ action: "settings", padded: !view.learn?.padded });
   q(".auto").onclick = () => post({ action: "settings", auto_next: !view.learn?.auto_next });
-  q(".notation").onclick = () => { view.notation = view.notation === "staff" ? "jianpu" : "staff"; save("notation", view.notation); renderControls(); renderSheet(); };
+  q(".notation").onchange = () => { view.notation = q(".notation").value; save("notation", view.notation); renderControls(); renderSheet(); };
   q(".metronome").onclick = () => {
     view.metronome = !view.metronome; save("metronome", view.metronome ? "1" : "");
     if (view.metronome && !window.webkit?.messageHandlers?.stage) audio();
@@ -155,9 +183,10 @@
     for (const [selector, word] of [[".prev", "prev"], [".next", "next"], [".exit", "exit"], [".reset", "reset"]]) q(selector).textContent = w(word);
     q(".run").textContent = learn.running ? "❚❚ " + w("stop") : "▶ " + w("start");
     for (const selector of [".prev", ".next", ".run"]) q(selector).disabled = !ready;
-    q(".notation").textContent = w(view.notation === "staff" ? "staff" : "jianpu");
-    q(".beat-mode").textContent = w("lights"); q(".beat-mode").classList.toggle("on", view.beat !== "off");
-    q(".metronome").textContent = w("metronome"); q(".metronome").classList.toggle("on", view.metronome);
+    for (const node of root.querySelectorAll("[data-word]")) node.textContent = w(node.dataset.word);
+    q(".notation").value = view.notation;
+    q(".beat-mode").checked = view.beat !== "off";
+    q(".metronome").checked = view.metronome;
     for (const [selector, key, active] of [[".by-line", "byLine", !learn.bars], [".by-bar", "byBar", !!learn.bars]]) {
       const button = q(selector);
       button.textContent = w(key);
@@ -166,16 +195,24 @@
     }
     q(".by-bar").disabled = !learn.max_bars;
     q(".by-bar").title = learn.max_bars ? "" : w("missing");
-    bars.hidden = !learn.bars;
+    q(".length").hidden = !learn.bars;
     bars.max = learn.max_bars || 1;
     bars.title = w("count");
     bars.setAttribute("aria-label", bars.title);
     if (document.activeElement !== bars) bars.value = learn.bars || Math.min(learn.preferred_bars ?? 4, bars.max);
-    const count = q(".count-in");
-    count.textContent = w("countIn"); count.title = w("countHint");
-    count.classList.toggle("on", !!learn.count_in); count.setAttribute("aria-pressed", String(!!learn.count_in));
-    q(".padded").textContent = w("padded"); q(".padded").classList.toggle("on", !!learn.padded); q(".padded").title = w("paddedHint");
-    q(".auto").textContent = w("auto"); q(".auto").classList.toggle("on", !!learn.auto_next); q(".auto").title = w("autoHint");
+    const single = learn.bars === 1;
+    q(".unit").textContent = w(single ? "unitOne" : "unit");
+    q(".minus").disabled = learn.bars <= 1;
+    q(".plus").disabled = learn.bars >= learn.max_bars;
+    q(".minus").setAttribute("aria-label", w("less"));
+    q(".plus").setAttribute("aria-label", w("more"));
+    for (const option of count.options) if (!option.dataset.word) option.textContent = w("beats", option.value);
+    count.value = learn.count_in === true ? "3" : learn.count_in || "";
+    const grouping = !learn.bars ? w("byLine") : w(single ? "sectionOne" : "section", learn.bars);
+    const cue = count.value ? w("summary", count.selectedOptions[0].text) : w("noCount");
+    q(".brief").textContent = grouping + " · " + cue;
+    q(".padded").checked = !!learn.padded; q(".padded").parentElement.title = w("paddedHint");
+    q(".auto").checked = !!learn.auto_next; q(".auto").parentElement.title = w("autoHint");
     q(".steps-title").textContent = w("steps"); q(".flow-hint").textContent = w("flowHint");
     q(".lines-title").textContent = w("lines");
     renderSteps(); renderLines();
@@ -210,11 +247,12 @@
       li.append(el("span", "grip", "⠿"), el("span", "order", running ? "▶" : `${k + 1}`), toggle, el("span", "name", w(STEP_WORD[step.type])));
       const limits = LIMITS[step.type], tools = el("span", "tools");
       if (SLIDERS[step.type]) {
-        const [max, fallback, label] = SLIDERS[step.type], slider = el("input", "volume");
+        const [max, fallback, label, shortLabel] = SLIDERS[step.type], slider = el("input", "volume");
         Object.assign(slider, { type: "range", min: 0, max, step: 10, value: step.value ?? fallback, title: w(label) });
         slider.onpointerdown = () => { li.draggable = false; view.holding = true; };  // dragging the thumb must not move the row
         slider.onchange = () => setSteps(steps.map(s => s === step ? { ...s, value: Number(slider.value) } : s));
-        tools.append(slider, el("span", "value", `${step.value ?? fallback}%`));
+        slider.setAttribute("aria-label", w(label));
+        tools.append(el("small", "slider-label", w(shortLabel)), slider, el("span", "value", `${step.value ?? fallback}%`));
       } else if (limits) {
         const [min, max, delta, unit] = limits;
         const change = sign => setSteps(steps.map(s => s === step ? { ...s, value: Math.min(max, Math.max(min, s.value + sign * delta)) } : s));
@@ -271,7 +309,7 @@
       li.onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); li.onclick(); } };
       return li;
     }));
-    if (view.scrolledLine !== view.learn.line) { view.scrolledLine = view.learn.line; q(".lines .sel")?.scrollIntoView({ block: "nearest" }); }
+    if (!settings.open && view.scrolledLine !== view.learn.line) { view.scrolledLine = view.learn.line; q(".lines .sel")?.scrollIntoView({ block: "nearest" }); }
   }
 
   // A tied piece or dash lights at its sheet time, never before its note is sung.
