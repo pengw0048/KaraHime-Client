@@ -32,6 +32,11 @@
 #learn aside > .panel-top { flex:0 1 auto; min-height:0; overflow:auto; display:flex; flex-direction:column; }
 #learn .panel-top > * { flex:none; }
 #learn aside h2 { font-size:13px; margin:12px 0 6px; color:var(--dim); font-weight:600; }
+#learn .grouping { margin-bottom:8px; }
+#learn .grouping button { flex:1; }
+#learn .bars { width:56px; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:8px; font:inherit; text-align:center; color-scheme:dark; }
+#learn .lines small { display:block; color:var(--gold); }
+#learn #learn-sheet > * { flex-shrink:0; }
 #learn .toggles { display:flex; flex-wrap:wrap; gap:6px; }
 #learn .steps { list-style:none; margin:0; padding:0; }
 #learn .steps li { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:5px 6px; margin:4px 0; background:#120e22; border:1px solid var(--line); border-radius:8px; cursor:grab; }

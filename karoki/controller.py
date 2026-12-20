@@ -127,6 +127,7 @@ class LearnRequest(BaseModel):
     steps: list[dict] | None = Field(default=None, max_length=20)
     padded: bool | None = None
     auto_next: bool | None = None
+    bars: int | None = Field(default=None, strict=True, ge=0, le=10000)
 
 
 class ScoringRequest(BaseModel):

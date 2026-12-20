@@ -17,13 +17,11 @@ class ScoringSession:
 
     def __init__(self, item_id: int, notes: dict, *, transpose: int = 0, offset_s: float = 0.0):
         self.item_id = item_id
-        self.notes = notes
-        self.notes_id = hashlib.sha256(json.dumps(notes, sort_keys=True).encode()).hexdigest()[:16]
         self.source = None  # the shown lyrics the notes came from, set by the pipeline
         self.transpose = transpose
         self.offset_s = offset_s
         self.streams: dict[int, PitchStream] = {}
-        self.scorer = Scorer(notes, transpose, frame_seconds=HOP / SAMPLE_RATE)
+        self._set_notes(notes)
         self.clock = None  # (monotonic seconds, song seconds, playing)
         self._seeked_at = -math.inf
         self.since = -math.inf  # host seconds before which captured audio belongs to a pause or an earlier position
@@ -36,6 +34,16 @@ class ScoringSession:
         self._learn_sampled = False
         self._learn_tail = None  # last playing clock and segment end while delayed mic frames drain
         self.takes = 0  # Learn takes and scoring seeks reset the displayed trail.
+
+    def _set_notes(self, notes: dict) -> None:
+        self.notes = notes
+        self.notes_id = hashlib.sha256(json.dumps(notes, sort_keys=True).encode()).hexdigest()[:16]
+        self.scorer = Scorer(notes, self.transpose, frame_seconds=HOP / SAMPLE_RATE)
+
+    def regroup(self, notes: dict) -> None:
+        """Keep the clock and microphone streams while changing practice targets."""
+        self._set_notes(notes)
+        self._clear_take()
 
     def set_transpose(self, semitones: int) -> None:
         if semitones != self.transpose:
