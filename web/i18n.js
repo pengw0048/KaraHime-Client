@@ -331,7 +331,6 @@
   "之后下载的歌曲使用此画质。": "This quality applies to future downloads.",
   "亮度": "Brightness",
   "从头重唱": "Restart from the beginning",
-  "优惠码和推荐码不可叠加。": "Use one promotion or referral code per subscription.",
   "使用": "Apply",
   "移除": "Remove",
   "永久免费，无需绑卡。": "Free forever. No card required.",
