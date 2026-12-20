@@ -20,11 +20,12 @@ from fastapi import FastAPI, HTTPException, Request, Query, WebSocket, WebSocket
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints, model_validator
 from starlette.datastructures import Headers
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 
+from karoki.learning import CountMode
 from karoki.required_resources import RequiredResources
 from karoki.version import APP_VERSION
 
@@ -126,7 +127,7 @@ class LearnRequest(BaseModel):
     line: int | None = Field(default=None, ge=0, le=10000)
     steps: list[dict] | None = Field(default=None, max_length=20)
     padded: bool | None = None
-    count_in: bool | None = None
+    count_in: StrictBool | CountMode | None = None
     auto_next: bool | None = None
     bars: int | None = Field(default=None, strict=True, ge=0, le=10000)
 
