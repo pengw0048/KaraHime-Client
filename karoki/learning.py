@@ -89,6 +89,10 @@ def bar_practice(notes: dict, sheet: dict, duration: float, bars: int) -> tuple[
                 continue
             k = bisect_right(starts, item["t"]) - 1
             if k >= 0 and item["t"] < duration:
+                # A quantized tie can extend into a measure after the singer stopped.
+                if item.get("tie") and notes["notes"][item["note"]]["t1"] <= starts[k]:
+                    items = []
+                    continue
                 items = groups[k].setdefault(i, [])
                 items.append(item)
 
@@ -96,22 +100,17 @@ def bar_practice(notes: dict, sheet: dict, duration: float, bars: int) -> tuple[
     for k, group in enumerate(groups):
         start = starts[k]
         end = starts[k + 1] if k + 1 < len(starts) else duration
-        pieces = {}
-        for items in group.values():
-            for item in items:
-                if item["type"] == "note":
-                    pieces.setdefault(item["note"], []).append(item)
-        if not pieces:
-            continue
-        # Keep the recorded pitch timings within each section. At a boundary a
-        # quantized note can lie entirely across it, so use its written span there.
+        # Judge only recorded pitch inside this section. An attack snapped across
+        # the boundary stays visible but must not create a new scoring interval.
+        sources = {it["note"] for items in group.values() for it in items if it["type"] == "note"}
         spans = []
-        for source, tied in pieces.items():
+        for source in sources:
             note = notes["notes"][source]
             begin, stop = max(start, note["t0"]), min(end, note["t1"])
-            if begin >= stop:
-                begin, stop = tied[0]["t"], min(end, tied[-1]["t_end"])
-            spans.append((begin, source, {**note, "line": len(lines), "t0": begin, "t1": stop}))
+            if begin < stop:
+                spans.append((begin, source, {**note, "line": len(lines), "t0": begin, "t1": stop}))
+        if not spans:
+            continue
         indices = {}
         for _, source, target in sorted(spans):
             indices[source] = len(targets)
@@ -120,7 +119,7 @@ def bar_practice(notes: dict, sheet: dict, duration: float, bars: int) -> tuple[
         for i, items in group.items():
             if not any(it["type"] == "note" for it in items):
                 continue
-            remapped = [{**it, "note": indices[it["note"]]} if it["type"] == "note" else it for it in items]
+            remapped = [{**it, "note": indices.get(it["note"])} if it["type"] == "note" else it for it in items]
             parts.append({**sheet["lines"][i], "measure": bisect_right(downs, items[0]["t"]), "items": remapped})
             text = notes["lines"][i]["text"]
             if len(items) != len(sheet["lines"][i]["items"]):
@@ -128,8 +127,8 @@ def bar_practice(notes: dict, sheet: dict, duration: float, bars: int) -> tuple[
                 separator = " " if " " in text else ""
                 text = "".join(it["lyric"] + ("" if it.get("hyphen") else separator) for it in syllables).strip()
                 if not text:
-                    head = next(it for it in remapped if it["type"] == "note")
-                    text = targets[head["note"]].get("lyric", "")
+                    head = next(it for it in items if it["type"] == "note")
+                    text = notes["notes"][head["note"]].get("lyric", "")
             if text:
                 texts.append(text)
         lines.append(dict(start=start, end=end, measure=bisect_right(downs, start),

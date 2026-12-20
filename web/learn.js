@@ -302,11 +302,11 @@
         if (k === 0 && cell.type === "note") {
           node.dataset.note = cell.note;
           if (cell.slur) node.dataset.slur = cell.lyric ? "start" : "cont";
-          if (cell.tie) node.dataset.t = pieceAt(cell.t, cell.note);
+          if (cell.tie || cell.note === null) node.dataset.t = pieceAt(cell.t, cell.note);
           const lyric = node.querySelector(".ly");
           lyric.textContent = (cell.lyric || "") + (cell.hyphen ? "-" : "");
           const note = S.state.notes?.notes[cell.note];
-          if (note) lyric.dataset.t = note.t0;
+          lyric.dataset.t = note?.t0 ?? cell.t;
           if (cell.word) node.querySelector(".wd").textContent = cell.word;
         }
         staff.append(node);
@@ -492,7 +492,7 @@
       const clean = text => text.replace(/[-_*~|\\]/g, "").replace(/\s+/g, "~");
       words.push(item.lyric ? clean(item.lyric) + (item.hyphen ? "-" : " ") : "_ ");
       written.push(item.word ? clean(item.word) + " " : "* ");
-      order.push({ note: item.note, ...(item.tie ? { t: pieceAt(item.t, item.note) } : {}) });
+      order.push({ note: item.note, ...(item.tie || item.note === null ? { t: pieceAt(item.t, item.note) } : {}) });
       for (let k = 1; k < parts.length; k++) {  // a tied part holds the syllable and lights when playback reaches it
         words.push("_ "); written.push("* ");
         order.push({ note: item.note, t: pieceAt(partAt(item, k), item.note) });
