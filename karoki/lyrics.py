@@ -366,7 +366,7 @@ def _strip_lyric_credits(lines: list[dict], track: str, artist: str) -> list[dic
                             r"|混音[、/／,，]母[带帶]|[录錄]音(?:[师師]|棚|室|助理|工程[师師]?)?|混音(?:工程[师師]?)?|母[带帶](?:[处處]理)?(?:工程[师師]?)?"
                             r"|[监監][制製]|(?:制作)?[统統][筹籌]|音[乐樂][总總][监監]|[键鍵][盘盤]"
                             r"|(?:[词詞]|曲|[录錄]音作品(?:及\s*MV)?)?版[权權](?:管理)?方?"
-                            r"|(?:[联聯]合|音[乐樂])?出品(?:人|方|[监監][制製])?|[发發]行|sp|op|特[别別][鸣鳴][谢謝])\s*[:：∶]\s*\S")
+                            r"|(?:[联聯]合|音[乐樂])?出品(?:人|方|[监監][制製])?|[发發]行|sp|op|publisher|特[别別][鸣鳴][谢謝])\s*[:：∶]\s*\S")
     # Catalogue copyright notices (未经著作权人许可 不得翻唱 翻录或使用) are never sung.
     notice = re.compile(r"未[经經].{0,16}?[许許]可.{0,24}?不得.{0,24}?(?:翻唱|翻[录錄]|使用)")
     # Nor is a catalogue's instrumental placeholder (纯音乐，请欣赏) standing in for absent words.
