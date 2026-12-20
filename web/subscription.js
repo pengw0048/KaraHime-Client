@@ -36,7 +36,8 @@
   let sendingCode = false;
 
   function showWallet() {
-    return window.karahimeI18n?.language() === "zh" && state?.subscription?.wechat_available === true;
+    return window.karahimeI18n?.language() === "zh" &&
+      (state?.subscription?.wechat_available === true || state?.subscription?.alipay_available === true);
   }
 
   const errors = new Proxy({
@@ -294,8 +295,11 @@
     node("subscription-plan-step").hidden = !wallet;
     node("subscription-billing-options").classList.toggle("has-wallet", wallet);
     node("subscription-payments").hidden = !wallet;
-    node("subscription-wechat").hidden = !wallet;
-    node("subscription-wechat").disabled = !wallet || busy || !state?.billing_configured;
+    for (const method of ["wechat", "alipay"]) {
+      const button = node(`subscription-${method}`);
+      button.hidden = !wallet || subscription[`${method}_available`] !== true;
+      button.disabled = button.hidden || busy || !state?.billing_configured;
+    }
     node("subscription-card").hidden = node("subscription-card-row").hidden = !canCheckout;
     node("subscription-card").disabled = !wallet || !canCheckout || busy || !state?.billing_configured;
     if (wallet) {
@@ -642,12 +646,12 @@
       return openBilling("/checkout", t("已打开订阅页面，完成后回到这里即可。"), { plan });
     });
   });
-  for (const method of ["wechat", "card"]) {
+  for (const method of ["wechat", "alipay", "card"]) {
     const button = node(`subscription-${method}`);
     button.addEventListener("click", () => {
       if (!emailAccount() || !showWallet() || button.hidden || button.disabled) return;
       const body = { plan: selectedPlan };
-      if (method === "wechat") body.method = "wechat_pay";
+      if (method !== "card") body.method = method === "wechat" ? "wechat_pay" : method;
       return openBilling("/checkout", "已打开付款页面，完成后回到这里即可。", body);
     });
   }

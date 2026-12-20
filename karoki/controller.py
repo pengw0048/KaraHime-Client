@@ -101,7 +101,7 @@ class SubscriptionActionRequest(BaseModel):
 class SubscriptionCheckoutRequest(SubscriptionActionRequest):
     promotion_code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)] | None = None
     plan: Literal["monthly", "yearly"] = "monthly"
-    method: Literal["card", "wechat_pay"] = "card"
+    method: Literal["card", "wechat_pay", "alipay"] = "card"
 
 
 class SearchRequest(BaseModel):
