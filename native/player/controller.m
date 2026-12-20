@@ -6,6 +6,7 @@
 #import <MediaPlayer/MediaPlayer.h>
 #import <AVFoundation/AVFoundation.h>
 #import <CoreAudio/CoreAudio.h>
+#import "audio_output.h"
 #import <AudioToolbox/AudioToolbox.h>
 #include <mach/mach_time.h>
 #import <objc/runtime.h>
@@ -1162,6 +1163,7 @@ static void KHSendEvent(id application, SEL selector, NSEvent *event) {
 @end
 
 __attribute__((constructor)) static void KHInstallController(void) {
+    KHWatchDefaultOutput(NSProcessInfo.processInfo.arguments);
     const char *urlString=getenv("KH_CONTROLLER_URL"), *command=getenv("KH_PRESENTATION_FILE"), *status=getenv("KH_PRESENTATION_STATUS_FILE");
     if (!urlString || !command || command[0]!='/') return;
     NSURL *url = [NSURL URLWithString:[NSString stringWithUTF8String:urlString]];
