@@ -379,7 +379,7 @@
   "搜索与下载": "Search and downloads",
   "关闭": "Close",
   "在 GitHub 查看客户端源码": "View client source on GitHub",
-  "桌面客户端开源。云端服务闭源，由 KaraHime 团队部署和运营。": "The desktop client is open source. The KaraHime team hosts and operates the closed-source server.",
+  "桌面客户端源码公开。云端服务闭源，由 KaraHime 团队部署和运营。": "The desktop client source code is publicly available. The KaraHime team hosts and operates the closed-source server.",
   "复制邮箱": "Copy email",
   "社区": "Community",
   "QQ 群": "QQ group",

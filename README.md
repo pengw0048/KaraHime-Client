@@ -4,7 +4,7 @@ A desktop karaoke player for macOS and Windows. Search and queue songs from a br
 
 ## Architecture
 
-The macOS and Windows desktop client is open source under [AGPL-3.0-only](LICENSE). The KaraHime team hosts and operates the closed-source server. This repository includes the client build and signing tools. A separate [reference server](examples/reference_server) demonstrates the client protocol. The hosted server, model weights and credentials are excluded.
+The macOS and Windows desktop client is available under [MITNC-1.0](LICENSE). The KaraHime team hosts and operates the closed-source server. This repository includes the client build and signing tools. A separate [reference server](examples/reference_server) demonstrates the client protocol. The hosted server, model weights and credentials are excluded.
 
 | Component | Responsibilities | Source |
 | --- | --- | --- |
@@ -56,4 +56,4 @@ uv run --locked python scripts\package_windows.py
 
 ## License
 
-KaraHime client code is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (AGPL-3.0-only). Third-party components retain their respective licenses and notices. Distributors should make the corresponding source for their exact build available and update the source link in Settings → About.
+KaraHime client code is licensed under the [MIT + NO CLAUDE License](LICENSE) (MITNC-1.0). It grants MIT-style permissions with an exclusion for Anthropic and related parties as defined in Section 2. Third-party components retain their respective licenses and notices.
