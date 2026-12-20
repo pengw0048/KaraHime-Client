@@ -24,6 +24,17 @@
   let checkoutAccountId = null;
   let checkoutPreviousEnd = 0;
   let selectedPlan = "monthly";
+  let offer = null;
+
+  function describeOffer(value) {
+    if (value.kind === "free") return t("永久免费，无需绑卡。");
+    if (value.kind === "referral") return t("推荐码可用，绑卡后免费试用 30 天。");
+    const saving = value.percent_off ? t("减免 {0}%", [value.percent_off])
+      : t("减免 ${0}", [(value.amount_off / 100).toFixed(2)]);
+    const discount = value.duration === "once" ? t("首期{0}", [saving])
+      : value.duration === "repeating" ? t("前 {0} 个月{1}", [value.months, saving]) : t("每期{0}", [saving]);
+    return value.trial_days ? t("免费试用 7 天，之后{0}。", [discount]) : discount;
+  }
 
   let trialTimer = null;
   let turnstileScript = null;
@@ -359,7 +370,22 @@
       : t("近 12 个月已获得 {0}/{1} 个月。", [referral.rewarded, referral.limit]);
     node("subscription-promotion").hidden = !canCheckout;
     node("subscription-promotion-wallet-note").hidden = !wallet;
-    node("subscription-promotion-code").disabled = !state?.billing_configured;
+    node("subscription-promotion-note").hidden = wallet;
+    const input = node("subscription-promotion-code");
+    if (!canCheckout || offer?.account !== state?.account?.id || offer?.plan !== selectedPlan
+        || offer?.code !== input.value.trim()) offer = null;
+    input.disabled = !state?.billing_configured;
+    node("subscription-offer").hidden = !offer;
+    node("subscription-offer").textContent = offer ? "✓ " + describeOffer(offer) : "";
+    node("subscription-offer-checkout").hidden = !offer;
+    node("subscription-offer-checkout").disabled = busy;
+    node("subscription-offer-checkout").textContent = selectedPlan === "yearly" ? t("继续年付订阅") : t("继续月付订阅");
+    node("subscription-redeem").textContent = offer ? t("移除") : t("使用");
+    if (offer) {
+      node("subscription-billing-heading").hidden = true;
+      if (wallet) node("subscription-card-note").textContent = offer.kind === "free"
+        ? t("永久免费，无需绑卡。") : selectedPlan === "yearly" ? "按年自动续费，可随时取消" : "按月自动续费，可随时取消";
+    }
     node("subscription-redeem").disabled = busy || !state?.billing_configured;
     if (!canCheckout) {
       node("subscription-promotion").open = false;
@@ -412,6 +438,7 @@
     // Keep editable data across temporary failures, never across sign-out.
     if (transientErrors.has(statusError) && state && !state.error
         && result.credential_present === state.credential_present) return;
+    if (state?.account?.id !== result.account?.id) node("subscription-promotion-code").value = "";
     state = result;
   }
 
@@ -436,6 +463,7 @@
       if (result?.edition) applyStatus(result);
       node("subscription-message").textContent = result?.error ? "" : message;
     } catch (error) {
+      if (error.code === "invalid_promotion_code") offer = null;
       if (error.code === "trial_already_used" && state?.subscription?.cardless_trial) {
         state.subscription.cardless_trial.eligible = false;
       }
@@ -643,25 +671,53 @@
         render();
         return;
       }
-      return openBilling("/checkout", t("已打开订阅页面，完成后回到这里即可。"), { plan });
+      return cardCheckout(plan);
     });
   });
   for (const method of ["wechat", "alipay", "card"]) {
     const button = node(`subscription-${method}`);
     button.addEventListener("click", () => {
       if (!emailAccount() || !showWallet() || button.hidden || button.disabled) return;
-      const body = { plan: selectedPlan };
-      if (method !== "card") body.method = method === "wechat" ? "wechat_pay" : method;
+      if (method === "card") return cardCheckout(selectedPlan);
+      const body = { plan: selectedPlan, method: method === "wechat" ? "wechat_pay" : method };
       return openBilling("/checkout", "已打开付款页面，完成后回到这里即可。", body);
     });
   }
+  function previewCode(plan) {
+    const code = node("subscription-promotion-code").value.trim();
+    const account = state.account.id;
+    selectedPlan = plan;
+    return perform(async () => {
+      const result = await request("/promotion", { promotion_code: code, plan });
+      offer = { ...result, account, code, plan };
+      node("subscription-promotion").open = true;
+    });
+  }
+
+  function cardCheckout(plan) {
+    const code = node("subscription-promotion-code").value.trim();
+    if (code && (offer?.code !== code || offer.plan !== plan)) return previewCode(plan);
+    const body = { plan };
+    if (code) body.promotion_code = code;
+    return openBilling("/checkout", t("已打开订阅页面，完成后回到这里即可。"), body);
+  }
+
+  node("subscription-promotion-code").addEventListener("input", () => {
+    if (offer) render();
+  });
+  node("subscription-offer-checkout").addEventListener("click", () => {
+    if (offer) return cardCheckout(selectedPlan);
+  });
   node("subscription-promotion-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const input = node("subscription-promotion-code");
     if (node("subscription-promotion").hidden || !emailAccount() || !input.reportValidity() || !input.value.trim()) return;
-    const body = { promotion_code: input.value.trim() };
-    if (showWallet()) body.plan = selectedPlan;
-    return openBilling("/checkout", t("已打开订阅页面，完成后回到这里即可。"), body);
+    if (offer) {
+      input.value = "";
+      render();
+      return;
+    }
+    return previewCode(selectedPlan);
   });
   async function copyReferral(code, message) {
     if (!code) return;

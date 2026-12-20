@@ -618,6 +618,15 @@ class SubscriptionClient:
             raise SubscriptionError("browser_unavailable")
         return {"opened": True}
 
+    def preview_promotion(self, code: str, plan: str) -> dict:
+        with self.lock:
+            offer = self._call("/v1/billing/promotion", method="POST", authenticated=True,
+                               body={"promotion_code": code, "plan": plan})
+            if offer.get("kind") not in ("free", "referral", "discount"):
+                raise SubscriptionError("cloud_response_invalid")
+            return {key: offer[key] for key in ("kind", "trial_days", "percent_off", "amount_off", "duration", "months")
+                    if key in offer}
+
     def open_billing(self, action: str, promotion_code: str | None = None, plan: str = "monthly",
                      method: str = "card") -> dict:
         if method not in ("card", "wechat_pay", "alipay") or (method != "card" and (action != "checkout" or promotion_code)):

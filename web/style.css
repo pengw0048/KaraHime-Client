@@ -514,7 +514,12 @@ body { height: auto; min-height: 100dvh; overflow: visible; padding-bottom: var(
 .subscription-login-form { margin-top: 12px; }
 .subscription-human-check { margin-top: 14px; }
 .subscription-human-check .settings-note { margin: 8px 0 0; }
-.subscription-promotion { margin-top: 12px; }
+.subscription-promotion { margin-top: 12px; max-width: 444px; }
+#subscription-promotion-form { display: flex; gap: 8px; }
+#subscription-promotion-code { min-width: 0; }
+#subscription-redeem { flex: none; width: auto; }
+#subscription-offer { color: var(--theme-c-73d1b9); font-size: 13px; font-weight: 600; margin: 12px 0; }
+#subscription-offer-checkout { width: 100%; font-size: 14px; }
 .subscription-referral-note { margin: 0 0 12px; }
 .subscription-referral-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .subscription-referral-code { flex: 1 1 auto; padding: 9px 12px; border: 1px dashed var(--theme-c-745890); border-radius: 6px; color: var(--theme-c-f3efff); font-size: 16px; letter-spacing: 0.12em; user-select: all; }
