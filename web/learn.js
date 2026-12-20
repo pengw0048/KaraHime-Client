@@ -9,7 +9,7 @@
           download_failed: "人声下载失败，请检查网络和登录状态。", retryDownload: "重新下载", unavailable: "这首歌暂时无法学唱，需要分离出的人声和逐字时间的歌词，且歌曲不超过 10 分钟。",
           failed: "学唱准备失败，请退出后重试。", cloud: "学唱需要歌罗姬云服务：请检查登录、订阅和网络，然后退出重试。", start: "开始", stop: "暂停", prev: "上一句", next: "下一句", exit: "退出学唱",
           jianpu: "简谱", staff: "五线谱", metronome: "节拍器", lights: "节拍灯",
-          countIn: "预备拍", settings: "练习设置", grouping: "练习分段", length: "每段长度", unit: "小节", section: "每段 {0} 小节",
+          countIn: "预备拍", settings: "练习设置", grouping: "练习分段", length: "每段长度", unit: "小节", unitOne: "小节", sectionOne: "每段 1 小节", section: "每段 {0} 小节",
           display: "谱面与节拍", notation: "谱面", smart: "智能", full: "完整一小节", off: "关闭", one: "1 拍", beats: "{0} 拍",
           summary: "{0}预备拍", noCount: "无预备拍", level: "音量", guideLabel: "原唱",
           padded: "前后缓冲", auto: "自动进入下一句", steps: "每句练习流程", lines: "歌词", reset: "恢复默认流程",
@@ -29,7 +29,7 @@
           failed: "Learn mode could not be prepared. Exit and try again.",
           cloud: "Learn mode needs the KaraHime cloud service. Check sign-in, subscription and network, then exit and try again.", start: "Start", stop: "Pause", prev: "Previous", next: "Next",
           exit: "Exit", jianpu: "Numbers", staff: "Staff", metronome: "Metronome", lights: "Beat lights",
-          countIn: "Count-in", settings: "Settings", grouping: "Practice by", length: "Section length", unit: "bars", section: "{0} bars",
+          countIn: "Count-in", settings: "Settings", grouping: "Practice by", length: "Section length", unit: "bars", unitOne: "bar", sectionOne: "1 bar", section: "{0} bars",
           display: "Score and beat", notation: "Score", smart: "Smart", full: "Full bar", off: "Off", one: "1 beat", beats: "{0} beats",
           summary: "{0} count-in", noCount: "No count-in", level: "Volume", guideLabel: "Vocals",
           padded: "Lead-in and tail", auto: "Advance automatically", steps: "Practice flow per line", lines: "Lyrics",
@@ -200,15 +200,15 @@
     bars.title = w("count");
     bars.setAttribute("aria-label", bars.title);
     if (document.activeElement !== bars) bars.value = learn.bars || Math.min(learn.preferred_bars ?? 4, bars.max);
-    const single = learn.bars === 1 && S.state.language === "en";
-    q(".unit").textContent = single ? "bar" : w("unit");
+    const single = learn.bars === 1;
+    q(".unit").textContent = w(single ? "unitOne" : "unit");
     q(".minus").disabled = learn.bars <= 1;
     q(".plus").disabled = learn.bars >= learn.max_bars;
     q(".minus").setAttribute("aria-label", w("less"));
     q(".plus").setAttribute("aria-label", w("more"));
     for (const option of count.options) if (!option.dataset.word) option.textContent = w("beats", option.value);
     count.value = learn.count_in === true ? "3" : learn.count_in || "";
-    const grouping = !learn.bars ? w("byLine") : single ? "1 bar" : w("section", learn.bars);
+    const grouping = !learn.bars ? w("byLine") : w(single ? "sectionOne" : "section", learn.bars);
     const cue = count.value ? w("summary", count.selectedOptions[0].text) : w("noCount");
     q(".brief").textContent = grouping + " · " + cue;
     q(".padded").checked = !!learn.padded; q(".padded").parentElement.title = w("paddedHint");

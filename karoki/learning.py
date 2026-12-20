@@ -222,17 +222,23 @@ class LearnRunner:
         items = part["items"]
         entrance = next((it["t"] for it in items if it["type"] == "note"), self.lines[index]["start"])
         stop = bisect_left(beats, entrance)
-        # Legacy True means three beats. Use the score's beat unit, including compound meters.
+        # Use the score's beat unit, including compound meters.
         if self.count_in in ("smart", "full"):
             count = part.get("meter") or 4
             downs = self.sheet.get("downbeats", [])
-            bar = bisect_left(downs, entrance)
-            if self.count_in == "smart" and bar and (bar == len(downs) or downs[bar] != entrance):
-                # Include the beat under a fractional pickup, without moving the entrance.
-                elapsed = stop - bisect_left(beats, downs[bar - 1])
-                if 0 < elapsed < count:
+            bar = bisect_right(downs, entrance) - 1
+            if self.count_in == "smart" and bar >= 0:
+                start = bisect_left(beats, downs[bar])
+                elapsed = stop - start
+                # Zero or one click cannot establish tempo. Use the previous measured
+                # bar across meter changes, falling back to the score for missing bars.
+                if elapsed < 2:
+                    previous = start - bisect_left(beats, downs[bar - 1]) if bar else 0
+                    count = elapsed + (previous if 2 <= previous <= 7 else count)
+                elif elapsed <= 7:
                     count = elapsed
         else:
+            # Legacy True means three beats.
             count = 3 if self.count_in is True else int(self.count_in)
         cues = beats[max(0, stop - count):stop]
         # A tracker can drop out in a quiet passage. Avoid counting down several seconds too early.
