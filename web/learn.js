@@ -9,6 +9,7 @@
           download_failed: "人声下载失败，请检查网络和登录状态。", retryDownload: "重新下载", unavailable: "这首歌暂时无法学唱，需要分离出的人声和逐字时间的歌词，且歌曲不超过 10 分钟。",
           failed: "学唱准备失败，请退出后重试。", cloud: "学唱需要歌罗姬云服务：请检查登录、订阅和网络，然后退出重试。", start: "开始", stop: "暂停", prev: "上一句", next: "下一句", exit: "退出学唱",
           jianpu: "简谱", staff: "五线谱", metronome: "节拍器", lights: "节拍灯",
+          countIn: "预备拍", countHint: "仅在跟伴奏演唱前倒数并播放提示音，最多三拍",
           padded: "前后缓冲", auto: "自动进入下一句", steps: "每句练习流程", lines: "歌词", reset: "恢复默认流程",
           flowHint: "每句按顺序执行，可拖动调整。", addStep: "＋ 添加步骤", stepsFull: "最多 {0} 个步骤",
           paddedHint: "每句开始前提前 1.5 秒播放，结束后延后 0.6 秒", autoHint: "一句完成后自动进入下一句",
@@ -26,6 +27,7 @@
           failed: "Learn mode could not be prepared. Exit and try again.",
           cloud: "Learn mode needs the KaraHime cloud service. Check sign-in, subscription and network, then exit and try again.", start: "Start", stop: "Pause", prev: "Previous", next: "Next",
           exit: "Exit", jianpu: "Numbers", staff: "Staff", metronome: "Metronome", lights: "Beat lights",
+          countIn: "Count-in", countHint: "Count down with up to three clicks before singing only",
           padded: "Lead-in and tail", auto: "Advance automatically", steps: "Practice flow per line", lines: "Lyrics",
           flowHint: "Runs in order for each line. Drag to reorder.", addStep: "＋ Add a step", stepsFull: "At most {0} steps",
           paddedHint: "Start 1.5 s before each line and stop 0.6 s after it", autoHint: "Move on to the next line when one is done",
@@ -89,7 +91,7 @@
     <aside><div class="panel-top">
     <div class="group grouping"><button class="by-line"></button><button class="by-bar"></button>
       <input class="bars" type="number" min="1" step="1" required></div>
-    <div class="toggles"><button class="padded"></button><button class="auto"></button></div>
+    <div class="toggles"><button class="count-in"></button><button class="padded"></button><button class="auto"></button></div>
     <h2 class="steps-title"></h2><p class="flow-hint"></p><ol class="steps"></ol><button class="reset"></button></div>
     <h2 class="lines-title"></h2><ul class="lines"></ul></aside>`;
   document.body.prepend(root);
@@ -109,8 +111,11 @@
   bars.onkeydown = e => { if (e.key === "Enter") bars.blur(); };
   bars.onchange = () => {
     if (!bars.validity.valid) { bars.value = view.learn.bars; return; }
-    save("bars", bars.value);
     post({ action: "settings", bars: bars.valueAsNumber });
+  };
+  q(".count-in").onclick = () => {
+    if (!view.learn.count_in && !window.webkit?.messageHandlers?.stage) audio();
+    post({ action: "settings", count_in: !view.learn.count_in });
   };
   q(".padded").onclick = () => post({ action: "settings", padded: !view.learn?.padded });
   q(".auto").onclick = () => post({ action: "settings", auto_next: !view.learn?.auto_next });
@@ -165,7 +170,10 @@
     bars.max = learn.max_bars || 1;
     bars.title = w("count");
     bars.setAttribute("aria-label", bars.title);
-    if (document.activeElement !== bars) bars.value = learn.bars || Math.min(Number(load("bars", "4")), bars.max);
+    if (document.activeElement !== bars) bars.value = learn.bars || Math.min(learn.preferred_bars ?? 4, bars.max);
+    const count = q(".count-in");
+    count.textContent = w("countIn"); count.title = w("countHint");
+    count.classList.toggle("on", !!learn.count_in); count.setAttribute("aria-pressed", String(!!learn.count_in));
     q(".padded").textContent = w("padded"); q(".padded").classList.toggle("on", !!learn.padded); q(".padded").title = w("paddedHint");
     q(".auto").textContent = w("auto"); q(".auto").classList.toggle("on", !!learn.auto_next); q(".auto").title = w("autoHint");
     q(".steps-title").textContent = w("steps"); q(".flow-hint").textContent = w("flowHint");
@@ -322,6 +330,33 @@
     return head;
   }
 
+  // Preserve a written pickup rest or complete the fractional beat before an offbeat note.
+  function withCountIn(entry, beats, downs) {
+    const first = entry?.items.find(it => it.type !== "bar");
+    if (!first || !beats?.length) return entry;
+    const pickup = first.type === "rest";
+    const prefix = pickup ? beats.slice(0, -1) : beats;
+    const start = pickup ? beats.at(-1) : first.t;
+    const fraction = pickup ? 0 : first.on - Math.floor(first.on);
+    const items = [];
+    let measure = entry.measure;
+    prefix.forEach((t, k) => {
+      const end = prefix[k + 1] ?? start;
+      const dur = k === prefix.length - 1 && fraction ? fraction : 1;
+      const quarters = dur * (entry.compound ? 1.5 : 1);
+      const ul = quarters < 0.375 ? 2 : quarters < 0.875 ? 1 : 0;
+      const dot = quarters >= 1.25 || (quarters >= 0.625 && quarters < 0.875);
+      const on = first.on - (prefix.length - 1 - k) - (fraction || 1);
+      items.push({ type: "rest", on, dur, ul, dot, t, t_end: end });
+      if (downs.includes(end)) {
+        items.push({ type: "bar" });
+        if (measure) measure--;
+      }
+    });
+    const original = pickup ? entry.items.map(it => it === first ? { ...it, t: start } : it) : entry.items;
+    return { ...entry, measure, items: items.concat(original) };
+  }
+
   function renderSheet() {
     const learn = view.learn;
     if (!learn || learn.status !== "ready" || !view.sheet) return;
@@ -330,8 +365,10 @@
     const parts = line?.parts || (line ? [line] : []);
     const nodes = [], staves = [];
     view.rows = [];
-    for (const part of parts) {
-      const entry = inKey(part, view.transpose);
+    view.entrance = parts[0]?.items.find(it => it.type === "note")?.t ?? S.state.notes?.lines?.[learn.line]?.start;
+    for (const [index, part] of parts.entries()) {
+      const keyed = inKey(part, view.transpose);
+      const entry = index === 0 ? withCountIn(keyed, learn.count_beats, view.sheet.downbeats || []) : keyed;
       const staff = view.notation === "staff" && window.ABCJS;
       const node = staff ? el("div", "abc") : staffNode(entry);
       if (staff) staves.push([node, entry]);
@@ -595,16 +632,25 @@
     const count = next > first ? Math.min(7, next - first) : 4;
     return { index: lo, beat: Math.max(0, lo - first) % count, count, phase };
   }
+  function countdown(t) {
+    const beats = view.learn.count_beats;
+    if (!beats?.length || t < beats[0] || t >= view.entrance) return null;
+    const beat = beats.findLastIndex(x => x <= t);
+    const end = beats[beat + 1] ?? view.entrance;
+    return { beat, count: beats.length, phase: (t - beats[beat]) / (end - beats[beat]) };
+  }
   function drawBeat(t, playing) {
     const canvas = q(".beat"), ratio = devicePixelRatio || 1, size = canvas.offsetWidth || 120;
     if (canvas.width !== size * ratio || canvas.height !== size * ratio) { canvas.width = size * ratio; canvas.height = size * ratio; }
     const g = canvas.getContext("2d"); g.setTransform(ratio * size / 120, 0, 0, ratio * size / 120, 0, 0); g.clearRect(0, 0, 120, 120);
-    const st = playing && t !== null ? beatState(t) : null;
-    if (view.beat === "off" || !st) return;
+    if (!playing || t === null || t < view.learn.count_beats?.[0]) return;
+    const cue = countdown(t);
+    const st = cue || (view.beat !== "off" && beatState(t));
+    if (!st) return;
     g.fillStyle = "rgba(24,19,41,.88)"; g.beginPath(); g.roundRect(0, 0, 120, 120, 12); g.fill();
     const colour = st.beat === 0 ? "#ffd34d" : "#7fe7ff", pulse = 1 - st.phase;
     g.fillStyle = colour; g.globalAlpha = 0.55 + 0.45 * pulse; g.font = "bold 46px -apple-system, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillText(String(st.beat + 1), 60, 50); g.globalAlpha = 1; g.textBaseline = "alphabetic";
+    g.fillText(String(cue ? st.count - st.beat : st.beat + 1), 60, 50); g.globalAlpha = 1; g.textBaseline = "alphabetic";
     const n = st.count, gap = Math.min(24, 104 / n), x0 = 60 - gap * (n - 1) / 2;
     for (let k = 0; k < n; k++) {
       g.fillStyle = k === st.beat ? colour : k === 0 ? "#5a4a2a" : "#3a3160";
@@ -620,15 +666,22 @@
   }
   const LOOKAHEAD = 0.25;
   function tickMetronome(t, playing) {
-    const beats = view.sheet?.beats;
-    if (!view.metronome || !playing || t === null || !beats) return;
-    let lo = 0, hi = beats.length;  // first beat at or after t
-    while (lo < hi) { const mid = (lo + hi) >> 1; if (beats[mid] < t) lo = mid + 1; else hi = mid; }
-    const delay = beats[lo] - t;
-    if (lo >= beats.length || delay > LOOKAHEAD || lo === view.lastTick) return;
-    view.lastTick = lo;
+    if (!playing || t === null || !view.sheet) { view.lastTick = -1; return; }
+    const cues = view.learn.count_beats || [];
+    let next = cues.find(x => x >= t);
+    // At the start of a song the first playing frame can arrive just after the first click.
+    if (view.lastTick < cues[0] && t > cues[0] && t - cues[0] < 0.12) next = cues[0];
+    if (view.metronome && (next === undefined || t < cues[0])) {
+      const beats = view.sheet.beats || [];
+      let lo = 0, hi = beats.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (beats[mid] < t) lo = mid + 1; else hi = mid; }
+      if (next === undefined || beats[lo] < next) next = beats[lo];
+    }
+    if (next === undefined || next - t > LOOKAHEAD || next === view.lastTick) return;
+    view.lastTick = next;
+    const delay = Math.max(0, next - t);
     if (!view.downs) view.downs = new Set((view.sheet.downbeats || []).map(x => x.toFixed(2)));
-    const accent = view.downs.has(beats[lo].toFixed(2));
+    const accent = view.downs.has(next.toFixed(2));
     const bridge = window.webkit?.messageHandlers?.stage;
     if (bridge) { bridge.postMessage({ tick: { delay, accent } }); return; }
     const context = audio();
@@ -704,9 +757,10 @@
       view.sheet = learn.sheet; view.line = -1; view.scrolledLine = null; view.downs = null;
       view.melodyLine = -1;
     }
+    if (view.learn?.count_beats?.length !== learn.count_beats?.length) view.line = -1;
     view.learn = learn;
     const signature = JSON.stringify([learn.status, learn.error, learn.sheet_id, learn.bars, learn.line, learn.running, learn.steps, learn.step, learn.note, learn.scores,
-                                      learn.padded, learn.auto_next, learn.microphones, S.state.language, !!S.state.notes]);
+                                      learn.padded, learn.count_in, learn.preferred_bars, learn.auto_next, learn.microphones, S.state.language, !!S.state.notes]);
     if (signature !== view.signature) { view.signature = signature; renderControls(); }
     if (learn.status === "downloading" && learn.download_percent > 0) {
       const bar = sheetBox.querySelector("progress");
@@ -722,7 +776,8 @@
 
   function tick() {
     if (!root.hidden) {
-      const lane = q(".lane-space").getBoundingClientRect(), cue = view.beat === "off" ? 0 : q(".beat").offsetWidth + 12;
+      const lane = q(".lane-space").getBoundingClientRect();
+      const cue = view.beat === "off" && !view.learn.count_beats?.length ? 0 : q(".beat").offsetWidth + 12;
       S.laneBox = { top: lane.top + 4, height: lane.height - 8, left: lane.left + 8, right: lane.right - 8 - cue };
       const t = S.now(), playing = S.clock.playing;
       if (playing && view.learn.bars && view.rows?.length) {
