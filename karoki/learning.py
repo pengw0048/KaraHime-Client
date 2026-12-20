@@ -6,7 +6,9 @@ from __future__ import annotations
 import asyncio
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Literal, Protocol
+
+CountMode = Literal["smart", "full", "1", "2", "3", "4"]
 
 STEP_TYPES = {
     "listen": {},
@@ -167,7 +169,7 @@ class LearnRunner:
     actions: Actions
     steps: list[dict] = field(default_factory=default_steps)
     padded: bool = False
-    count_in: bool = False
+    count_in: bool | CountMode = False
     sheet: dict = field(default_factory=dict)
     auto_next: bool = True
     line: int = 0
@@ -216,17 +218,36 @@ class LearnRunner:
         if not self.count_in or not beats or (self.current and self.current["type"] != "sing"):
             return []
         entry = self.sheet["lines"][index]
-        items = entry["parts"][0]["items"] if "parts" in entry else entry["items"]
+        part = entry["parts"][0] if "parts" in entry else entry
+        items = part["items"]
         entrance = next((it["t"] for it in items if it["type"] == "note"), self.lines[index]["start"])
         stop = bisect_left(beats, entrance)
-        cues = beats[max(0, stop - 3):stop]
+        # Use the score's beat unit, including compound meters.
+        if self.count_in in ("smart", "full"):
+            count = part.get("meter") or 4
+            downs = self.sheet.get("downbeats", [])
+            bar = bisect_right(downs, entrance) - 1
+            if self.count_in == "smart" and bar >= 0:
+                start = bisect_left(beats, downs[bar])
+                elapsed = stop - start
+                # Zero or one click cannot establish tempo. Use the previous measured
+                # bar across meter changes, falling back to the score for missing bars.
+                if elapsed < 2:
+                    previous = start - bisect_left(beats, downs[bar - 1]) if bar else 0
+                    count = elapsed + (previous if 2 <= previous <= 7 else count)
+                elif elapsed <= 7:
+                    count = elapsed
+        else:
+            # Legacy True means three beats.
+            count = 3 if self.count_in is True else int(self.count_in)
+        cues = beats[max(0, stop - count):stop]
         # A tracker can drop out in a quiet passage. Avoid counting down several seconds too early.
         tempo = self.sheet.get("tempo")
         if cues and tempo and tempo > 0:
             period = 60 / tempo
             if entrance - cues[-1] > 2 * period:
                 end = entrance if "parts" in entry else min(entrance, self.lines[index]["start"])
-                return [round(end - k * period, 3) for k in (3, 2, 1) if end >= k * period]
+                return [round(end - k * period, 3) for k in range(count, 0, -1) if end >= k * period]
             # Keep the recovered beat phase and fill only the missing prefix.
             for i in range(len(cues) - 1, 0, -1):
                 if cues[i] - cues[i - 1] > 2 * period:

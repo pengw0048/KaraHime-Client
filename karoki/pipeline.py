@@ -25,7 +25,9 @@ import tempfile
 import threading
 import time
 import uuid
+from typing import get_args
 
+from karoki.learning import CountMode
 from karoki.recording_session import SONG_CHANGED_NOTICE
 
 from karoki.player import MPV, MpvPlayer
@@ -2896,9 +2898,10 @@ class Pipeline:
         try:
             saved = json.loads(row[0]) if row else {}
             bars = saved.get("bars", 0)
+            count = saved.get("count_in", False if row else "smart")
             preferred = bars or saved.get("preferred_bars", 4)
             return {"steps": validate_steps(saved.get("steps", default_steps())),
-                    "count_in": saved.get("count_in") is True,
+                    "count_in": count if count in get_args(CountMode) else count is True,
                     "preferred_bars": preferred if type(preferred) is int and 1 <= preferred <= 10000 else 4,
                     "bars": bars if type(bars) is int and 0 <= bars <= 10000 else 0,
                     "padded": saved.get("padded") is True, "auto_next": saved.get("auto_next", True) is not False}
@@ -2933,14 +2936,14 @@ class Pipeline:
         return {"learning": self._learn_state()}
 
     async def learn(self, action: str, line: int | None = None, steps: list | None = None,
-                    padded: bool | None = None, auto_next: bool | None = None, count_in: bool | None = None,
+                    padded: bool | None = None, auto_next: bool | None = None, count_in: bool | CountMode | None = None,
                     bars: int | None = None) -> dict:
         """Learn mode controls: enter, exit, select, start, stop, next, previous, steps, settings."""
         async with self._learn_lock:  # one control at a time: a double click must not race the run it restarts
             return await self._learn_action(action, line, steps, padded, auto_next, count_in, bars)
 
     async def _learn_action(self, action: str, line: int | None, steps: list | None, padded: bool | None,
-                            auto_next: bool | None, count_in: bool | None, bars: int | None) -> dict:
+                            auto_next: bool | None, count_in: bool | CountMode | None, bars: int | None) -> dict:
         from karoki.learning import validate_steps
         if action == "enter":
             await self._enter_learning()
