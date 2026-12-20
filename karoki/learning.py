@@ -130,7 +130,7 @@ class LearnRunner:
     def count_beats(self, index: int) -> list[float]:
         """Use the written entrance, including the beat of a pickup but never the first sung downbeat."""
         beats = self.sheet.get("beats", [])
-        if not self.count_in or not beats:
+        if not self.count_in or not beats or (self.current and self.current["type"] != "sing"):
             return []
         items = self.sheet["lines"][index]["items"]
         entrance = next((it["t"] for it in items if it["type"] == "note"), self.lines[index]["start"])
@@ -138,9 +138,15 @@ class LearnRunner:
         cues = beats[max(0, stop - 3):stop]
         # A tracker can drop out in a quiet passage. Avoid counting down several seconds too early.
         tempo = self.sheet.get("tempo")
-        if cues and tempo and entrance - cues[-1] > 2 * (60 / tempo):
-            end = min(entrance, self.lines[index]["start"])
-            return [round(end - k * 60 / tempo, 3) for k in (3, 2, 1) if end >= k * 60 / tempo]
+        if cues and tempo and tempo > 0:
+            period = 60 / tempo
+            if entrance - cues[-1] > 2 * period:
+                end = min(entrance, self.lines[index]["start"])
+                return [round(end - k * period, 3) for k in (3, 2, 1) if end >= k * period]
+            # Keep the recovered beat phase and fill only the missing prefix.
+            for i in range(len(cues) - 1, 0, -1):
+                if cues[i] - cues[i - 1] > 2 * period:
+                    return [round(cues[i] - k * period, 3) for k in range(i, 0, -1)] + cues[i:]
         return cues
 
     def bounds(self, index: int) -> tuple[float, float]:

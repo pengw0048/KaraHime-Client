@@ -9,7 +9,7 @@
           download_failed: "人声下载失败，请检查网络和登录状态。", retryDownload: "重新下载", unavailable: "这首歌暂时无法学唱，需要分离出的人声和逐字时间的歌词，且歌曲不超过 10 分钟。",
           failed: "学唱准备失败，请退出后重试。", cloud: "学唱需要歌罗姬云服务：请检查登录、订阅和网络，然后退出重试。", start: "开始", stop: "暂停", prev: "上一句", next: "下一句", exit: "退出学唱",
           jianpu: "简谱", staff: "五线谱", metronome: "节拍器", lights: "节拍灯",
-          countIn: "预备拍", countHint: "按实测节拍倒数并播放提示音，最多三拍",
+          countIn: "预备拍", countHint: "仅在跟伴奏演唱前倒数并播放提示音，最多三拍",
           padded: "前后缓冲", auto: "自动进入下一句", steps: "每句练习流程", lines: "歌词", reset: "恢复默认流程",
           flowHint: "每句按顺序执行，可拖动调整。", addStep: "＋ 添加步骤", stepsFull: "最多 {0} 个步骤",
           paddedHint: "每句开始前提前 1.5 秒播放，结束后延后 0.6 秒", autoHint: "一句完成后自动进入下一句",
@@ -27,7 +27,7 @@
           failed: "Learn mode could not be prepared. Exit and try again.",
           cloud: "Learn mode needs the KaraHime cloud service. Check sign-in, subscription and network, then exit and try again.", start: "Start", stop: "Pause", prev: "Previous", next: "Next",
           exit: "Exit", jianpu: "Numbers", staff: "Staff", metronome: "Metronome", lights: "Beat lights",
-          countIn: "Count-in", countHint: "Count down with clicks on up to three detected beats before each line",
+          countIn: "Count-in", countHint: "Count down with up to three clicks before singing only",
           padded: "Lead-in and tail", auto: "Advance automatically", steps: "Practice flow per line", lines: "Lyrics",
           flowHint: "Runs in order for each line. Drag to reorder.", addStep: "＋ Add a step", stepsFull: "At most {0} steps",
           paddedHint: "Start 1.5 s before each line and stop 0.6 s after it", autoHint: "Move on to the next line when one is done",
@@ -284,18 +284,24 @@
     return head;
   }
 
-  // Keep the original pickup rest and add only the preceding whole beats.
+  // Preserve a written pickup rest or complete the fractional beat before an offbeat note.
   function withCountIn(entry, beats, downs) {
     const first = entry?.items.find(it => it.type !== "bar");
     if (!first || !beats?.length) return entry;
     const pickup = first.type === "rest";
     const prefix = pickup ? beats.slice(0, -1) : beats;
     const start = pickup ? beats.at(-1) : first.t;
+    const fraction = pickup ? 0 : first.on - Math.floor(first.on);
     const items = [];
     let measure = entry.measure;
     prefix.forEach((t, k) => {
       const end = prefix[k + 1] ?? start;
-      items.push({ type: "rest", on: first.on - prefix.length + k, dur: 1, dot: entry.compound, t, t_end: end });
+      const dur = k === prefix.length - 1 && fraction ? fraction : 1;
+      const quarters = dur * (entry.compound ? 1.5 : 1);
+      const ul = quarters < 0.375 ? 2 : quarters < 0.875 ? 1 : 0;
+      const dot = quarters >= 1.25 || (quarters >= 0.625 && quarters < 0.875);
+      const on = first.on - (prefix.length - 1 - k) - (fraction || 1);
+      items.push({ type: "rest", on, dur, ul, dot, t, t_end: end });
       if (downs.includes(end)) {
         items.push({ type: "bar" });
         if (measure) measure--;
@@ -609,11 +615,11 @@
     let next = cues.find(x => x >= t);
     // At the start of a song the first playing frame can arrive just after the first click.
     if (view.lastTick < cues[0] && t > cues[0] && t - cues[0] < 0.12) next = cues[0];
-    if (view.metronome && next === undefined) {
+    if (view.metronome && (next === undefined || t < cues[0])) {
       const beats = view.sheet.beats || [];
       let lo = 0, hi = beats.length;
       while (lo < hi) { const mid = (lo + hi) >> 1; if (beats[mid] < t) lo = mid + 1; else hi = mid; }
-      next = beats[lo];
+      if (next === undefined || beats[lo] < next) next = beats[lo];
     }
     if (next === undefined || next - t > LOOKAHEAD || next === view.lastTick) return;
     view.lastTick = next;
@@ -690,7 +696,7 @@
     root.hidden = false; setInteractive(true);
     if (view.learn && view.learn.item_id !== learn.item_id) { ++operationRevision; operationError = false; }
     if (learn.sheet) { view.sheet = learn.sheet; view.line = -1; view.downs = null; }
-    if (view.learn?.count_in !== learn.count_in) view.line = -1;
+    if (view.learn?.count_beats?.length !== learn.count_beats?.length) view.line = -1;
     view.learn = learn;
     const signature = JSON.stringify([learn.status, learn.error, learn.line, learn.running, learn.steps, learn.step, learn.note, learn.scores,
                                       learn.padded, learn.count_in, learn.auto_next, learn.microphones, S.state.language, !!S.state.notes]);
