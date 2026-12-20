@@ -98,6 +98,11 @@ class SubscriptionActionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class SubscriptionPromotionRequest(SubscriptionActionRequest):
+    promotion_code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    plan: Literal["monthly", "yearly"] = "monthly"
+
+
 class SubscriptionCheckoutRequest(SubscriptionActionRequest):
     promotion_code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)] | None = None
     plan: Literal["monthly", "yearly"] = "monthly"
@@ -503,6 +508,10 @@ def create_app(pipeline, room_token: str | None = None, *, allowed_hosts=("local
     @app.post("/api/subscription/logout")
     async def subscription_logout(body: SubscriptionActionRequest):
         return await subscription_action("logout")
+
+    @app.post("/api/subscription/promotion")
+    async def subscription_promotion(body: SubscriptionPromotionRequest):
+        return await subscription_action("preview_promotion", body.promotion_code, body.plan)
 
     @app.post("/api/subscription/checkout")
     async def subscription_checkout(body: SubscriptionCheckoutRequest):

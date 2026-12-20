@@ -331,14 +331,17 @@
           <h4 class="subscription-step" id="subscription-plan-step" hidden><b>1</b>选择套餐</h4>
           <div class="subscription-plan-buttons">
             <button id="subscription-checkout-monthly" class="settings-action" type="button" hidden>
-              <span data-i18n="$9.9/月">$9.9/月</span>
-              <span class="subscription-plan-card">月卡<strong>$9.90</strong></span>
+              <span class="subscription-plan-card">月卡</span>
+              <span class="subscription-price"><s id="subscription-old-monthly" hidden>$9.90</s>
+                <strong id="subscription-price-monthly">$9.90</strong><span class="subscription-unit" data-i18n="/月">/月</span></span>
             </button>
             <button id="subscription-checkout-yearly" class="settings-action" type="button" hidden>
-              <span data-i18n="$99/年">$99/年</span>
-              <span class="subscription-plan-card">年卡<small>省 2 个月</small><strong>$99</strong></span>
+              <span class="subscription-plan-card">年卡<small id="subscription-year-saving">省 2 个月</small></span>
+              <span class="subscription-price"><s id="subscription-old-yearly" hidden>$99</s>
+                <strong id="subscription-price-yearly">$99</strong><span class="subscription-unit" data-i18n="/年">/年</span></span>
             </button>
           </div>
+          <p id="subscription-terms" class="settings-note" hidden></p>
           <div id="subscription-payments" hidden>
             <h4 class="subscription-step"><b>2</b>选择支付方式</h4>
             <div class="subscription-payment-row">
@@ -346,7 +349,7 @@
                 <button type="button" id="subscription-wechat" class="settings-action" aria-describedby="subscription-wallet-note">微信支付</button>
                 <button type="button" id="subscription-alipay" class="settings-action" aria-describedby="subscription-wallet-note">支付宝</button>
               </div>
-              <p id="subscription-wallet-note" class="settings-note"><span id="subscription-duration"></span><span id="subscription-bonus" hidden>，<strong>首购赠 7 天</strong></span>，不自动续费</p>
+              <p id="subscription-wallet-note" class="settings-note"><span id="subscription-duration"></span><span id="subscription-bonus" hidden>，<strong id="subscription-bonus-days">首购赠 7 天</strong></span><span id="subscription-no-renewal">，不自动续费</span></p>
             </div>
             <div class="subscription-payment-row" id="subscription-card-row">
               <button type="button" id="subscription-card" class="settings-action secondary" aria-describedby="subscription-card-note">银行卡</button>
@@ -355,18 +358,17 @@
           </div>
           <details id="subscription-promotion" class="subscription-promotion" hidden>
             <summary data-i18n="有优惠码或推荐码？">有优惠码或推荐码？</summary>
-            <p class="settings-note" id="subscription-promotion-wallet-note" hidden>优惠码和推荐码仅用于订阅，不适用于月卡或年卡的一次性购买。</p>
             <form id="subscription-promotion-form" class="subscription-login-form">
-              <label class="field-label" for="subscription-promotion-code" data-i18n="优惠码或推荐码">优惠码或推荐码</label>
-              <input id="subscription-promotion-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="200" required>
-              <button id="subscription-redeem" class="settings-action secondary" type="submit" data-i18n="兑换">兑换</button>
+              <input id="subscription-promotion-code" aria-label="优惠码或推荐码" data-i18n-aria-label="优惠码或推荐码" placeholder="优惠码或推荐码" data-i18n-placeholder="优惠码或推荐码" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="200" required>
+              <span id="subscription-offer" role="status" hidden>✓</span>
+              <button id="subscription-redeem" class="settings-action secondary" type="submit" data-i18n="使用">使用</button>
             </form>
           </details>
         </div>
         <p id="subscription-account-email" class="settings-note subscription-account-id" hidden></p>
         <div id="subscription-referral" class="subscription-option" hidden>
           <h4 class="subscription-option-heading" data-i18n="邀请朋友">邀请朋友</h4>
-          <p class="settings-note subscription-referral-note" data-i18n="朋友用你的推荐码绑卡订阅，可免费 30 天。朋友首次付款后，你获得一个月订阅额度。">朋友用你的推荐码绑卡订阅，可免费 30 天。朋友首次付款后，你获得一个月订阅额度。</p>
+          <p class="settings-note subscription-referral-note" data-i18n="朋友用推荐码首次绑卡订阅可试用 30 天，首购月卡或年卡可多用 30 天。朋友首次付款后，你也获得 30 天会员。">朋友用推荐码首次绑卡订阅可试用 30 天，首购月卡或年卡可多用 30 天。朋友首次付款后，你也获得 30 天会员。</p>
           <div class="subscription-referral-row">
             <code id="subscription-referral-code" class="subscription-referral-code"></code>
             <button id="subscription-referral-copy" class="settings-action secondary" type="button" data-i18n="复制邀请">复制邀请</button>
@@ -431,10 +433,10 @@
         <dl class="subscription-complete-benefits">
           <div>
             <dt data-i18n="朋友免费 30 天">朋友免费 30 天</dt>
-            <dd data-i18n="使用你的推荐码绑卡订阅">使用你的推荐码绑卡订阅</dd>
+            <dd data-i18n="首次订阅或购买月卡、年卡">首次订阅或购买月卡、年卡</dd>
           </div>
           <div id="subscription-complete-credit">
-            <dt data-i18n="你得 1 个月订阅额度">你得 1 个月订阅额度</dt>
+            <dt data-i18n="你得 30 天会员">你得 30 天会员</dt>
             <dd data-i18n="朋友首次付款后到账">朋友首次付款后到账</dd>
           </div>
           <div id="subscription-complete-credit-limit" hidden>
