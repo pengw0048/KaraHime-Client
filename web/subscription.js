@@ -707,7 +707,8 @@
     selectedPlan = plan;
     return perform(async () => {
       const result = await request("/promotion", { promotion_code: code, plan });
-      if (state.subscription.status === "prepaid" && !Object.values(result.prices || {}).some(amount => amount > 0)) {
+      if (state.subscription.status === "prepaid" && result.kind !== "referral"
+          && !Object.values(result.prices || {}).some(amount => amount > 0)) {
         throw new Error(t("此码不适用于续购月卡或年卡。"));
       }
       offer = { ...result, account, code };
