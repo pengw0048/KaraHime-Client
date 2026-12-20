@@ -126,6 +126,7 @@ class LearnRequest(BaseModel):
     line: int | None = Field(default=None, ge=0, le=10000)
     steps: list[dict] | None = Field(default=None, max_length=20)
     padded: bool | None = None
+    count_in: bool | None = None
     auto_next: bool | None = None
 
 
