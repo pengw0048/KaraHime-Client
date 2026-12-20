@@ -128,6 +128,7 @@ class LearnRequest(BaseModel):
     padded: bool | None = None
     count_in: bool | None = None
     auto_next: bool | None = None
+    bars: int | None = Field(default=None, strict=True, ge=0, le=10000)
 
 
 class ScoringRequest(BaseModel):

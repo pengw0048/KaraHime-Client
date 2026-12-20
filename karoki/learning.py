@@ -1,10 +1,10 @@
-"""Learn-to-sing mode: each lyric line runs an ordered list of steps (listen, vocals, melody, wait, sing, replay, score,
+"""Learn-to-sing mode: each lyric line or group of measures runs an ordered list of steps (listen, vocals, melody, wait, sing, replay, score,
 retry)."""
 
 from __future__ import annotations
 
 import asyncio
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -58,11 +58,94 @@ def validate_steps(steps: list, after: int = 0) -> list[dict]:
     return out
 
 
+def measure_grid(sheet: dict) -> list:
+    downs = sheet.get("downbeats") or []
+    if len(downs) < 2 or not all(0 <= a < b for a, b in zip(downs, downs[1:])):
+        return []
+    timed = [it for line in sheet["lines"] for it in line["items"] if it.get("type") != "bar"]
+    if not any(it.get("type") == "note" for it in timed) or any("t" not in it or "t_end" not in it for it in timed):
+        return []
+    return downs
+
+
+def bar_practice(notes: dict, sheet: dict, duration: float, bars: int) -> tuple[dict, dict]:
+    """Group written measures, keeping pickups and skipping fully instrumental groups."""
+    downs = measure_grid(sheet)
+    if not downs or bars < 1:
+        raise ValueError("No measure grid or invalid group size")
+    entrance = min(it["t"] for line in sheet["lines"] for it in line["items"] if it["type"] == "note")
+    first = bisect_right(downs, entrance) - 1
+    starts = [0.0 if first < 0 else downs[first]]
+    starts.extend(t for t in downs[max(0, first) + bars::bars] if t < duration)
+    groups = [{} for _ in starts]
+    # The sheet already splits ties at bar lines. A slightly early vocal attack must
+    # not create an extra practice section just before the written entrance.
+    for i, entry in enumerate(sheet["lines"]):
+        items = []
+        for item in entry["items"]:
+            if item["type"] == "bar":
+                if items:
+                    items.append(item)
+                continue
+            k = bisect_right(starts, item["t"]) - 1
+            if k >= 0 and item["t"] < duration:
+                # A quantized tie can extend into a measure after the singer stopped.
+                if item.get("tie") and notes["notes"][item["note"]]["t1"] <= starts[k]:
+                    items = []
+                    continue
+                items = groups[k].setdefault(i, [])
+                items.append(item)
+
+    lines, targets, entries = [], [], []
+    for k, group in enumerate(groups):
+        start = starts[k]
+        end = starts[k + 1] if k + 1 < len(starts) else duration
+        # Judge only recorded pitch inside this section. An attack snapped across
+        # the boundary stays visible but must not create a new scoring interval.
+        sources = {it["note"] for items in group.values() for it in items if it["type"] == "note"}
+        spans = []
+        for source in sources:
+            note = notes["notes"][source]
+            begin, stop = max(start, note["t0"]), min(end, note["t1"])
+            if begin < stop:
+                spans.append((begin, source, {**note, "line": len(lines), "t0": begin, "t1": stop}))
+        if not spans:
+            continue
+        indices = {}
+        for _, source, target in sorted(spans):
+            indices[source] = len(targets)
+            targets.append(target)
+        parts, texts = [], []
+        for i, items in group.items():
+            if not any(it["type"] == "note" for it in items):
+                continue
+            remapped = [{**it, "note": indices.get(it["note"])} if it["type"] == "note" else it for it in items]
+            parts.append({**sheet["lines"][i], "measure": bisect_right(downs, items[0]["t"]), "items": remapped})
+            text = notes["lines"][i]["text"]
+            if len(items) != len(sheet["lines"][i]["items"]):
+                syllables = [it for it in items if it["type"] == "note" and it.get("lyric")]
+                separator = " " if " " in text else ""
+                text = "".join(it["lyric"] + ("" if it.get("hyphen") else separator) for it in syllables).strip()
+                if not text:
+                    head = next(it for it in items if it["type"] == "note")
+                    text = notes["notes"][head["note"]].get("lyric", "")
+            if text:
+                texts.append(text)
+        lines.append(dict(start=start, end=end, measure=bisect_right(downs, start),
+                          last_measure=bisect_left(downs, end), text=" / ".join(texts)))
+        entries.append({"parts": parts})
+    if not lines:
+        raise ValueError("No sung measures")
+    return {**notes, "notes": targets, "lines": lines}, {**sheet, "lines": entries}
+
+
 def segment(lines: list[dict], index: int, duration: float, padded: bool) -> tuple[float, float]:
     """Seconds of the song a line plays: padded around the line, or up to the next line with interludes cut."""
     line = lines[index]
     if padded:
         return max(0.0, line["start"] - LEAD_S), min(duration, line["end"] + TAIL_S)
+    if "measure" in line:
+        return line["start"], line["end"]
     following = lines[index + 1]["start"] if index + 1 < len(lines) else duration
     return line["start"], min(duration, following, line["end"] + TAIL_MAX_S)
 
@@ -132,7 +215,8 @@ class LearnRunner:
         beats = self.sheet.get("beats", [])
         if not self.count_in or not beats or (self.current and self.current["type"] != "sing"):
             return []
-        items = self.sheet["lines"][index]["items"]
+        entry = self.sheet["lines"][index]
+        items = entry["parts"][0]["items"] if "parts" in entry else entry["items"]
         entrance = next((it["t"] for it in items if it["type"] == "note"), self.lines[index]["start"])
         stop = bisect_left(beats, entrance)
         cues = beats[max(0, stop - 3):stop]
@@ -141,7 +225,7 @@ class LearnRunner:
         if cues and tempo and tempo > 0:
             period = 60 / tempo
             if entrance - cues[-1] > 2 * period:
-                end = min(entrance, self.lines[index]["start"])
+                end = entrance if "parts" in entry else min(entrance, self.lines[index]["start"])
                 return [round(end - k * period, 3) for k in (3, 2, 1) if end >= k * period]
             # Keep the recovered beat phase and fill only the missing prefix.
             for i in range(len(cues) - 1, 0, -1):

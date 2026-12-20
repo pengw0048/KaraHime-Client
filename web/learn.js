@@ -41,6 +41,17 @@
           low1: "1 note was flat (↑ above it): sing a little higher", high1: "1 note was sharp (↓ above it): sing a little lower",
           silent1: "1 note was barely sung: keep up with the rhythm" },
   };
+  const BAR_WORDS = {
+    zh: { byLine: "按歌词行", byBar: "按小节", count: "每段小节数", missing: "这首歌缺少小节信息",
+          line: "第 {0}/{1} 段", range: "第 {0}–{1} 小节", pickup: "弱起", prev: "上一段", next: "下一段",
+          auto: "自动进入下一段", steps: "每段练习流程", lines: "练习段落", flowHint: "每段按顺序执行，可拖动调整。",
+          paddedHint: "每段开始前提前 1.5 秒播放，结束后延后 0.6 秒", autoHint: "一段完成后自动进入下一段",
+          ready: "选择一段后点击开始" },
+    en: { byLine: "Lyrics", byBar: "Bars", count: "Bars per section", missing: "No bar timing for this song",
+          line: "Section {0}/{1}", range: "Bars {0}–{1}", pickup: "Pickup", steps: "Practice flow per section", lines: "Sections",
+          flowHint: "Runs in order for each section. Drag to reorder.", autoHint: "Advance to the next section when done",
+          paddedHint: "Start 1.5 s before each section and stop 0.6 s after it", ready: "Choose a section, then press Start" },
+  };
   const STEP_WORD = { listen: "listen", vocals: "vocals", melody: "melody", wait: "wait", sing: "sing", replay: "replay", score: "score", retry: "retryStep" };
   const LIMITS = { wait: [0, 10, 0.5, "seconds"], score: [0, 10, 0.5, "seconds"], retry: [0, 100, 5, "points"] };
   const SLIDERS = { melody: [200, 100, "volume"], vocals: [200, 100, "vocalVolume"], sing: [100, 0, "guide"] };  // max, default, label
@@ -48,7 +59,12 @@
   const view = { learn: null, sheet: null, line: -1, signature: "", interactive: false, staffNotes: [], notation: load("notation", "jianpu"),
                  beat: load("beat", "lights") === "off" ? "off" : "lights", metronome: load("metronome", "") === "1", verdictKey: "", sheetKey: "",
                  audio: null, lastTick: -1 };
-  const w = (key, ...args) => (WORDS[S.state.language] || WORDS.zh)[key].replace(/\{(\d)\}/g, (_, i) => args[i]);
+  const w = (key, ...args) => {
+    const labels = BAR_WORDS[S.state.language] || BAR_WORDS.zh;
+    const words = WORDS[S.state.language] || WORDS.zh;
+    const label = view.learn?.bars ? (labels[key] ?? words[key]) : (words[key] ?? labels[key]);
+    return label.replace(/\{(\d)\}/g, (_, i) => args[i]);
+  };
   function load(name, fallback) { try { return localStorage.getItem("karahime-learn-" + name) || fallback; } catch (e) { return fallback; } }
   function save(name, value) { try { localStorage.setItem("karahime-learn-" + name, value); } catch (e) {} }
   function el(tag, className, text) { const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; }
@@ -72,7 +88,10 @@
     <div class="group"><button class="prev"></button><button class="run primary"></button><button class="next"></button></div>
     <div class="group"><button class="notation"></button><button class="beat-mode"></button><button class="metronome"></button><button class="exit"></button></div></header>
     <main><div class="lane-space"></div><canvas class="beat"></canvas><div class="verdict-box"></div><div id="learn-sheet"></div></main>
-    <aside><div class="panel-top"><div class="toggles"><button class="count-in"></button><button class="padded"></button><button class="auto"></button></div>
+    <aside><div class="panel-top">
+    <div class="group grouping"><button class="by-line"></button><button class="by-bar"></button>
+      <input class="bars" type="number" min="1" step="1" required></div>
+    <div class="toggles"><button class="count-in"></button><button class="padded"></button><button class="auto"></button></div>
     <h2 class="steps-title"></h2><p class="flow-hint"></p><ol class="steps"></ol><button class="reset"></button></div>
     <h2 class="lines-title"></h2><ul class="lines"></ul></aside>`;
   document.body.prepend(root);
@@ -86,6 +105,14 @@
   document.addEventListener("click", event => {
     if (!event.target.closest?.("#learn .add-row")) { view.addOpen = false; q(".add-menu")?.setAttribute("hidden", ""); }
   });
+  const bars = q(".bars");
+  q(".by-line").onclick = () => post({ action: "settings", bars: 0 });
+  q(".by-bar").onclick = () => post({ action: "settings", bars: Number(bars.value) });
+  bars.onkeydown = e => { if (e.key === "Enter") bars.blur(); };
+  bars.onchange = () => {
+    if (!bars.validity.valid) { bars.value = view.learn.bars; return; }
+    post({ action: "settings", bars: bars.valueAsNumber });
+  };
   q(".count-in").onclick = () => {
     if (!view.learn.count_in && !window.webkit?.messageHandlers?.stage) audio();
     post({ action: "settings", count_in: !view.learn.count_in });
@@ -131,6 +158,19 @@
     q(".notation").textContent = w(view.notation === "staff" ? "staff" : "jianpu");
     q(".beat-mode").textContent = w("lights"); q(".beat-mode").classList.toggle("on", view.beat !== "off");
     q(".metronome").textContent = w("metronome"); q(".metronome").classList.toggle("on", view.metronome);
+    for (const [selector, key, active] of [[".by-line", "byLine", !learn.bars], [".by-bar", "byBar", !!learn.bars]]) {
+      const button = q(selector);
+      button.textContent = w(key);
+      button.classList.toggle("on", active);
+      button.setAttribute("aria-pressed", String(active));
+    }
+    q(".by-bar").disabled = !learn.max_bars;
+    q(".by-bar").title = learn.max_bars ? "" : w("missing");
+    bars.hidden = !learn.bars;
+    bars.max = learn.max_bars || 1;
+    bars.title = w("count");
+    bars.setAttribute("aria-label", bars.title);
+    if (document.activeElement !== bars) bars.value = learn.bars || Math.min(learn.preferred_bars ?? 4, bars.max);
     const count = q(".count-in");
     count.textContent = w("countIn"); count.title = w("countHint");
     count.classList.toggle("on", !!learn.count_in); count.setAttribute("aria-pressed", String(!!learn.count_in));
@@ -218,7 +258,13 @@
     q(".lines").replaceChildren(...lines.map((line, i) => {
       const li = el("li", i === view.learn.line ? "sel" : "");
       const score = view.learn.scores?.[i];
-      li.append(el("span", "", line.text), el("span", "s", score === undefined ? "" : String(score)));
+      const label = el("span", "", line.text);
+      if (view.learn.bars) {
+        const first = line.measure || 1;
+        const range = first < line.last_measure ? w("range", first, line.last_measure) : w("measure", first);
+        label.prepend(el("small", "", line.measure ? range : w("pickup") + " · " + range));
+      }
+      li.append(label, el("span", "s", score === undefined ? "" : String(score)));
       if (score !== undefined) li.lastChild.style.color = score >= 80 ? "var(--good)" : score >= 50 ? "var(--warn)" : "var(--bad)";
       li.onclick = () => post({ action: "select", line: i });
       li.tabIndex = 0; li.setAttribute("role", "button");
@@ -256,11 +302,11 @@
         if (k === 0 && cell.type === "note") {
           node.dataset.note = cell.note;
           if (cell.slur) node.dataset.slur = cell.lyric ? "start" : "cont";
-          if (cell.tie) node.dataset.t = pieceAt(cell.t, cell.note);
+          if (cell.tie || cell.note === null) node.dataset.t = pieceAt(cell.t, cell.note);
           const lyric = node.querySelector(".ly");
           lyric.textContent = (cell.lyric || "") + (cell.hyphen ? "-" : "");
           const note = S.state.notes?.notes[cell.note];
-          if (note) lyric.dataset.t = note.t0;
+          lyric.dataset.t = note?.t0 ?? cell.t;
           if (cell.word) node.querySelector(".wd").textContent = cell.word;
         }
         staff.append(node);
@@ -315,17 +361,26 @@
     const learn = view.learn;
     if (!learn || learn.status !== "ready" || !view.sheet) return;
     view.line = learn.line; view.transpose = S.state.scoring?.transpose || 0; view.staffNotes = []; view.staffExtras = [];
-    const entry = withCountIn(inKey(view.sheet.lines[learn.line], view.transpose), learn.count_beats, view.sheet.downbeats || []);
-    view.entrance = entry?.items.find(it => it.type === "note")?.t ?? S.state.notes?.lines?.[learn.line]?.start;
-    if (!entry) { sheetBox.replaceChildren(); return; }
-    if (view.notation === "staff" && window.ABCJS) {
-      const now = el("div", "abc");
-      sheetBox.replaceChildren(sheetHead(entry), now);
-      view.staffNotes = renderStaff(now, entry, 1.5);
-      return;
+    const line = view.sheet.lines[learn.line];
+    const parts = line?.parts || (line ? [line] : []);
+    const nodes = [], staves = [];
+    view.rows = [];
+    view.entrance = parts[0]?.items.find(it => it.type === "note")?.t ?? S.state.notes?.lines?.[learn.line]?.start;
+    for (const [index, part] of parts.entries()) {
+      const keyed = inKey(part, view.transpose);
+      const entry = index === 0 ? withCountIn(keyed, learn.count_beats, view.sheet.downbeats || []) : keyed;
+      const staff = view.notation === "staff" && window.ABCJS;
+      const node = staff ? el("div", "abc") : staffNode(entry);
+      if (staff) staves.push([node, entry]);
+      if (!nodes.length || entry.key_change || entry.meter_change) nodes.push(sheetHead(entry));
+      nodes.push(node);
+      view.rows.push({ node, t: entry.items[0]?.t });
     }
-    sheetBox.replaceChildren(sheetHead(entry), staffNode(entry));
-    requestAnimationFrame(drawSlurs);
+    sheetBox.replaceChildren(...nodes);
+    sheetBox.scrollTop = 0;
+    view.activeRow = null;
+    for (const [node, entry] of staves) view.staffNotes.push(...renderStaff(node, entry, 1.5));
+    if (!staves.length) requestAnimationFrame(drawSlurs);
   }
 
   // A sheet line in the player's key, as the melody step plays it: the key and the staff pitches move with the
@@ -396,7 +451,7 @@
   // pitches in the player's key, so the choice follows the transposition.
   function staffShift() {
     if (view.sheet.staffMedian === undefined) {
-      const semis = view.sheet.lines.flatMap(e => e.items.filter(it => it.type === "note").map(it => it.semi)).sort((a, b) => a - b);
+      const semis = view.sheet.lines.flatMap(e => e.parts || [e]).flatMap(e => e.items.filter(it => it.type === "note").map(it => it.semi)).sort((a, b) => a - b);
       view.sheet.staffMedian = semis.length ? semis[semis.length >> 1] : null;
     }
     return view.sheet.staffMedian !== null && view.sheet.staffMedian + (view.transpose || 0) < 62 ? 12 : 0;
@@ -437,7 +492,7 @@
       const clean = text => text.replace(/[-_*~|\\]/g, "").replace(/\s+/g, "~");
       words.push(item.lyric ? clean(item.lyric) + (item.hyphen ? "-" : " ") : "_ ");
       written.push(item.word ? clean(item.word) + " " : "* ");
-      order.push({ note: item.note, ...(item.tie ? { t: pieceAt(item.t, item.note) } : {}) });
+      order.push({ note: item.note, ...(item.tie || item.note === null ? { t: pieceAt(item.t, item.note) } : {}) });
       for (let k = 1; k < parts.length; k++) {  // a tied part holds the syllable and lights when playback reaches it
         words.push("_ "); written.push("* ");
         order.push({ note: item.note, t: pieceAt(partAt(item, k), item.note) });
@@ -490,10 +545,11 @@
       const box = head ? head.getBoundingClientRect() : { left: 0, right: 0 };
       return { note: x.note, t: x.t, x: (box.left + box.right) / 2, row: row(x.nodes[0]) };
     });
-    view.staffExtras = [...target.querySelectorAll(".abcjs-beam-elem, [class*='abcjs-slur'], [class*='abcjs-tie']")].map(node => {
+    const extras = [...target.querySelectorAll(".abcjs-beam-elem, [class*='abcjs-slur'], [class*='abcjs-tie']")].map(node => {
       const box = node.getBoundingClientRect();
       return { node, heads: heads.filter(h => h.row === row(node) && h.x >= box.left - 4 && h.x <= box.right + 4) };
     }).filter(x => x.heads.length);
+    view.staffExtras.push(...extras);
     return paired;
   }
 
@@ -641,7 +697,9 @@
   function sheetNotes(line) {
     const out = [];
     let held = false;  // the last note runs on into this item
-    for (const it of view.sheet?.lines?.[line]?.items || []) {
+    const entry = view.sheet?.lines?.[line];
+    const items = entry?.parts ? entry.parts.flatMap(part => part.items) : entry?.items || [];
+    for (const it of items) {
       if (it.type === "bar") continue;
       const last = out[out.length - 1];
       // A tie, or a slurred note on the same syllable at the same pitch, holds the note on.
@@ -695,11 +753,14 @@
     }
     root.hidden = false; setInteractive(true);
     if (view.learn && view.learn.item_id !== learn.item_id) { ++operationRevision; operationError = false; }
-    if (learn.sheet) { view.sheet = learn.sheet; view.line = -1; view.downs = null; }
+    if (learn.sheet) {
+      view.sheet = learn.sheet; view.line = -1; view.scrolledLine = null; view.downs = null;
+      view.melodyLine = -1;
+    }
     if (view.learn?.count_beats?.length !== learn.count_beats?.length) view.line = -1;
     view.learn = learn;
-    const signature = JSON.stringify([learn.status, learn.error, learn.line, learn.running, learn.steps, learn.step, learn.note, learn.scores,
-                                      learn.padded, learn.count_in, learn.auto_next, learn.microphones, S.state.language, !!S.state.notes]);
+    const signature = JSON.stringify([learn.status, learn.error, learn.sheet_id, learn.bars, learn.line, learn.running, learn.steps, learn.step, learn.note, learn.scores,
+                                      learn.padded, learn.count_in, learn.preferred_bars, learn.auto_next, learn.microphones, S.state.language, !!S.state.notes]);
     if (signature !== view.signature) { view.signature = signature; renderControls(); }
     if (learn.status === "downloading" && learn.download_percent > 0) {
       const bar = sheetBox.querySelector("progress");
@@ -719,6 +780,13 @@
       const cue = view.beat === "off" && !view.learn.count_beats?.length ? 0 : q(".beat").offsetWidth + 12;
       S.laneBox = { top: lane.top + 4, height: lane.height - 8, left: lane.left + 8, right: lane.right - 8 - cue };
       const t = S.now(), playing = S.clock.playing;
+      if (playing && view.learn.bars && view.rows?.length) {
+        const row = view.rows.findLast(r => r.t <= t) || view.rows[0];
+        if (row !== view.activeRow) {
+          view.activeRow = row;
+          row.node.scrollIntoView({ block: "nearest" });
+        }
+      }
       light(t, playing); drawBeat(t, playing); tickMetronome(t, playing); tickMelody(t, playing);
     }
     requestAnimationFrame(tick);

@@ -2895,11 +2895,16 @@ class Pipeline:
         row = self.db.execute("SELECT payload FROM learn_settings WHERE id=1").fetchone()
         try:
             saved = json.loads(row[0]) if row else {}
+            bars = saved.get("bars", 0)
+            preferred = bars or saved.get("preferred_bars", 4)
             return {"steps": validate_steps(saved.get("steps", default_steps())),
                     "count_in": saved.get("count_in") is True,
+                    "preferred_bars": preferred if type(preferred) is int and 1 <= preferred <= 10000 else 4,
+                    "bars": bars if type(bars) is int and 0 <= bars <= 10000 else 0,
                     "padded": saved.get("padded") is True, "auto_next": saved.get("auto_next", True) is not False}
         except (ValueError, TypeError, KeyError, AttributeError):
-            return {"steps": validate_steps(default_steps()), "padded": False, "count_in": False, "auto_next": True}
+            return {"steps": validate_steps(default_steps()), "bars": 0, "preferred_bars": 4,
+                    "count_in": False, "padded": False, "auto_next": True}
 
     def _save_learn_settings(self, settings: dict) -> None:
         self.db.execute("INSERT OR REPLACE INTO learn_settings(id, payload) VALUES (1, ?)", (json.dumps(settings),))
@@ -2914,8 +2919,10 @@ class Pipeline:
                  "error": learning.get("error"), "download_percent": learning.get("download_percent"),
                  "sheet_id": learning.get("sheet_id"), "microphones": sum(bool(m._status["running"]) for m in managers)}
         if runner is not None:
-            state.update(line=runner.line, lines=len(runner.lines), running=runner.running, padded=runner.padded,
+            state.update(bars=learning.get("bars", 0), max_bars=learning.get("max_bars", 0),
+                         preferred_bars=learning.get("preferred_bars", 4),
                          count_in=runner.count_in, count_beats=runner.count_beats(runner.line),
+                         line=runner.line, lines=len(runner.lines), running=runner.running, padded=runner.padded,
                          auto_next=runner.auto_next, steps=runner.steps, step=runner.current["id"] if runner.current else None,
                          note=runner.note, scores={str(k): round(v) for k, v in runner.scores.items()})
             if self.scoring is not None:
@@ -2926,13 +2933,14 @@ class Pipeline:
         return {"learning": self._learn_state()}
 
     async def learn(self, action: str, line: int | None = None, steps: list | None = None,
-                    padded: bool | None = None, auto_next: bool | None = None, count_in: bool | None = None) -> dict:
+                    padded: bool | None = None, auto_next: bool | None = None, count_in: bool | None = None,
+                    bars: int | None = None) -> dict:
         """Learn mode controls: enter, exit, select, start, stop, next, previous, steps, settings."""
         async with self._learn_lock:  # one control at a time: a double click must not race the run it restarts
-            return await self._learn_action(action, line, steps, padded, auto_next, count_in)
+            return await self._learn_action(action, line, steps, padded, auto_next, count_in, bars)
 
     async def _learn_action(self, action: str, line: int | None, steps: list | None, padded: bool | None,
-                            auto_next: bool | None, count_in: bool | None) -> dict:
+                            auto_next: bool | None, count_in: bool | None, bars: int | None) -> dict:
         from karoki.learning import validate_steps
         if action == "enter":
             await self._enter_learning()
@@ -2955,6 +2963,7 @@ class Pipeline:
             task = self.learning.get("task")
             running = task is not None and not task.done()
             await self._stop_learn_run()
+            self.learning.pop("anchor", None)
             runner.line = target
             await self._learn_cue(target)
             if running:  # a running practice starts the new line from its first step; a paused one stays paused
@@ -2978,12 +2987,38 @@ class Pipeline:
                 settings["padded"] = bool(padded)
             if auto_next is not None:
                 settings["auto_next"] = bool(auto_next)
+            regroup = bars is not None and bars != self.learning.get("bars")
+            if regroup:
+                if runner is None or type(bars) is not int or not 0 <= bars <= self.learning["max_bars"]:
+                    raise ValueError("Choose a valid number of measures")
+                notes, sheet = self._practice_material(bars)
+                task = self.learning.get("task")
+                running = task is not None and not task.done()
+                current = runner.lines[runner.line]
+                position = self.learning.get("anchor", current["start"])
+                if running and self.scoring.clock:
+                    position = min(current["end"], max(position, self.scoring.clock[1]))
+                await self._stop_learn_run()
+                self.learning["anchor"] = position
+                self.scoring.regroup(notes)
+                runner.lines = notes["lines"]
+                runner.scores.clear()
+                runner.line = min(range(len(runner.lines)), key=lambda i: (
+                    max(runner.lines[i]["start"] - position, position - runner.lines[i]["end"], 0), -i))
+                self._set_practice_sheet(sheet, bars)
+                settings["bars"] = bars
+                if bars:
+                    settings["preferred_bars"] = self.learning["preferred_bars"] = bars
             self._save_learn_settings(settings)
             if runner is not None:
                 runner.count_in = settings["count_in"]
                 runner.padded, runner.auto_next = settings["padded"], settings["auto_next"]
                 if steps is not None:
                     runner.set_steps(settings["steps"])
+                if regroup:
+                    await self._learn_cue(runner.line)
+                    if running:
+                        self._start_learn_run(runner)
         else:
             raise ValueError("Unknown learn action")
         return await self.learn_state()
@@ -3056,7 +3091,7 @@ class Pipeline:
         await self._prepare_learning(current, recover=False)
 
     async def _prepare_learning(self, current: dict, *, recover=True) -> None:
-        from karoki.learning import LearnRunner
+        from karoki.learning import LearnRunner, measure_grid
         from karoki.scoring_session import ScoringSession
         from karoki import cloud_result, cloud_song
         learning = self.learning
@@ -3094,19 +3129,39 @@ class Pipeline:
                 return
             if self.learning is not learning:
                 return
+        settings = self._learn_settings()
+        duration = self.player_state.get("duration_s") or (notes["lines"][-1]["end"] + 5 if notes["lines"] else 0)
+        learning.update(notes=notes, original_sheet=sheet, duration=float(duration), max_bars=len(measure_grid(sheet)))
+        learning["preferred_bars"] = settings["preferred_bars"]
+        bars = min(settings["bars"], learning["max_bars"])
+        try:
+            notes, sheet = self._practice_material(bars)
+        except ValueError:
+            # A saved preference must not prevent lyric practice on a song with unusable timing.
+            learning["max_bars"] = bars = 0
         session = ScoringSession(current["id"], notes, transpose=self.player_state.get("pitch_semitones") or 0,
                                  offset_s=self._scoring_settings()["offset_ms"] / 1000)
         session.learning = True
         self.scoring = session
         self._scoring_clock_task = asyncio.create_task(self._scoring_clock(session))
         await self._ensure_pitch_streaming()
-        settings = self._learn_settings()
-        duration = self.player_state.get("duration_s") or (notes["lines"][-1]["end"] + 5 if notes["lines"] else 0)
+        if self.learning is not learning:
+            return
         runner = LearnRunner(notes["lines"], float(duration), self._LearnActions(self), steps=settings["steps"],
-                             sheet=sheet, count_in=settings["count_in"], padded=settings["padded"], auto_next=settings["auto_next"])
-        learning.update(status="ready", runner=runner, sheet=sheet, notes=notes, take=None,
-                        sheet_id=hashlib.sha256(json.dumps(sheet, sort_keys=True).encode()).hexdigest()[:16])
+                             count_in=settings["count_in"], padded=settings["padded"], auto_next=settings["auto_next"])
+        learning.update(status="ready", runner=runner)
+        self._set_practice_sheet(sheet, bars)
         await self._learn_cue(0)
+
+    def _practice_material(self, bars: int) -> tuple[dict, dict]:
+        from karoki.learning import bar_practice
+        notes, sheet = self.learning["notes"], self.learning["original_sheet"]
+        return bar_practice(notes, sheet, self.learning["duration"], bars) if bars else (notes, sheet)
+
+    def _set_practice_sheet(self, sheet: dict, bars: int) -> None:
+        self.learning["runner"].sheet = sheet
+        self.learning.update(sheet=sheet, bars=bars, take=None,
+                             sheet_id=hashlib.sha256(json.dumps(sheet, sort_keys=True).encode()).hexdigest()[:16])
 
     async def _learn_cue(self, index: int) -> None:
         """Paused at the start of a line, so the sheet shows it."""
@@ -3134,6 +3189,7 @@ class Pipeline:
         task = self.learning.get("task")
         if task is None or task.done():  # runner.running is set only once the task runs
             self.learning.pop("error", None)
+            self.learning.pop("anchor", None)
             self.learning["task"] = asyncio.create_task(self._learn_run(runner))
 
     async def _learn_run(self, runner) -> None:
