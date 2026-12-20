@@ -517,10 +517,10 @@ body { height: auto; min-height: 100dvh; overflow: visible; padding-bottom: var(
 .subscription-human-check { margin-top: 14px; }
 .subscription-human-check .settings-note { margin: 8px 0 0; }
 .subscription-promotion { margin-top: 12px; max-width: 444px; }
-#subscription-promotion-form { display: flex; gap: 8px; position: relative; }
-#subscription-promotion-code { min-width: 0; padding-right: 32px; }
-#subscription-redeem { flex: none; width: auto; min-width: 80px; }
-#subscription-offer { position: absolute; right: 98px; pointer-events: none; color: var(--theme-c-73d1b9); font-size: 18px; font-weight: 700; align-self: center; }
+#subscription-promotion-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+#subscription-promotion-code { grid-area: 1 / 1; min-width: 0; padding-right: 32px; }
+#subscription-redeem { grid-area: 1 / 2; width: auto; min-width: 80px; }
+#subscription-offer { grid-area: 1 / 1; justify-self: end; margin-right: 10px; pointer-events: none; color: var(--theme-c-73d1b9); font-size: 18px; font-weight: 700; align-self: center; }
 #subscription-year-saving { color: var(--theme-c-d8c9f4); margin-left: 9px; font-weight: 500; }
 .subscription-referral-note { margin: 0 0 12px; }
 .subscription-referral-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

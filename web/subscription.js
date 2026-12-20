@@ -23,6 +23,7 @@
   let billingWatchUntil = 0;
   let checkoutAccountId = null;
   let checkoutPreviousEnd = 0;
+  let checkoutCode = null;
   let selectedPlan = "monthly";
   let offer = null;
 
@@ -293,7 +294,6 @@
     const canStartTrial = account && !subscription.entitled && trial.eligible === true;
     const showTrial = account && (canStartTrial || trial.eligible === false);
     const yearlyAvailable = Array.isArray(state?.plans) && state.plans.some((plan) => plan?.id === "yearly");
-    const checkoutTrial = subscription.checkout_trial_eligible === true;
     if (!yearlyAvailable) selectedPlan = "monthly";
     const input = node("subscription-promotion-code");
     const canUseCode = canCheckout || wallet;
@@ -307,6 +307,8 @@
     node("subscription-offer").hidden = !offer;
     node("subscription-redeem").textContent = offer ? t("移除") : t("使用");
     node("subscription-redeem").disabled = busy || !state?.billing_configured;
+    const checkoutTrial = offer?.kind === "discount" && Number.isInteger(offer.trial_days)
+      ? offer.trial_days > 0 : subscription.checkout_trial_eligible === true;
     const free = offer?.kind === "free";
     const referralOffer = offer?.kind === "referral";
     const prices = offer?.prices;
@@ -419,7 +421,8 @@
       node("subscription-summary").textContent = error ? (errors[error] || t("订阅服务暂时不可用。")) : t("正在读取订阅状态。");
       return;
     }
-    const labels = { prepaid: t("会员已生效，到期不自动续费"), active: t("订阅已生效"), trialing: t("免费试用中"), cardless_trial: t("24 小时体验中"), past_due: t("付款未完成，请更新付款方式"), canceled: t("订阅已结束"), unpaid: t("付款未完成"), incomplete: t("订阅付款尚未完成"), incomplete_expired: t("订阅付款已过期"), paused: t("订阅已暂停"), none: t("尚未订阅") };
+    const extended = subscription.status === "trialing" && subscription.reward_extended === true;
+    const labels = { prepaid: t("会员已生效，到期不自动续费"), active: t("订阅已生效"), trialing: extended ? t("订阅已生效") : t("免费试用中"), cardless_trial: t("24 小时体验中"), past_due: t("付款未完成，请更新付款方式"), canceled: t("订阅已结束"), unpaid: t("付款未完成"), incomplete: t("订阅付款尚未完成"), incomplete_expired: t("订阅付款已过期"), paused: t("订阅已暂停"), none: t("尚未订阅") };
     node("subscription-summary").textContent = error ? (errors[error] || t("订阅服务暂时不可用。"))
       : !state.cloud_configured ? errors.cloud_unconfigured
       : !account ? t("尚未登录") : trialExpired ? t("24 小时体验已结束，可开通订阅") : labels[subscription.status] || t("正在确认订阅");
@@ -429,10 +432,12 @@
     const periodEnd = subscription.status === "trialing" ? subscription.trial_end || subscription.current_period_end : subscription.current_period_end;
     if (periodEnd) {
       const date = new Date(typeof periodEnd === "number" ? periodEnd * 1000 : periodEnd);
-      const label = cardless ? t("体验至") : (prepaid || subscription.cancel_at_period_end) ? t("可使用至") : subscription.status === "trialing" ? t("免费试用至") : t("本期订阅至");
+      const label = cardless ? t("体验至") : (prepaid || subscription.cancel_at_period_end) ? t("可使用至")
+        : extended ? t("下次续费日期") : subscription.status === "trialing" ? t("免费试用至") : t("本期订阅至");
       const locale = window.karahimeI18n?.language() === "en" ? "en-US" : "zh-CN";
       if (!Number.isNaN(date.getTime())) details.push(`${label} ${(cardless || prepaid) ? date.toLocaleString(locale, { hour12: false }) : date.toLocaleDateString(locale)}`);
     }
+    if (extended) details.push(t("已包含好友推荐奖励。"));
     if (subscription.cancel_at_period_end) details.push(t("自动续费已取消。"));
     node("subscription-details").textContent = details.join(" ");
     node("subscription-details").hidden = details.length === 0;
@@ -445,6 +450,15 @@
         && result.credential_present === state.credential_present) return;
     if (state?.account?.id !== result.account?.id) node("subscription-promotion-code").value = "";
     state = result;
+    if (checkoutCode && checkoutConfirmed()) {
+      const input = node("subscription-promotion-code");
+      if (input.value.trim() === checkoutCode) {
+        input.value = "";
+        offer = null;
+        node("subscription-promotion").open = false;
+      }
+      checkoutCode = null;
+    }
   }
 
   function handleSessionError(code) {
@@ -544,6 +558,7 @@
     const checkoutOpened = path === "/checkout" && result.opened === true;
     if (checkoutOpened) {
       checkoutAccountId = state.account.id;
+      checkoutCode = body.promotion_code || null;
       checkoutPreviousEnd = state.subscription?.status === "prepaid" ? state.subscription.current_period_end : 0;
     }
     if (pendingSong || checkoutOpened) {
@@ -744,6 +759,7 @@
     stopBillingWatch();
     const result = await request("/logout", {});
     checkoutAccountId = null;
+    checkoutCode = null;
     state = { ...state, account_ready: false, credential_present: false, account: null, subscription: null, error: null };
     statusError = null;
     resetChallenge();

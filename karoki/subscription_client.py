@@ -335,7 +335,7 @@ def _public_account(document: dict) -> dict:
         public_subscription["billing_status"] = subscription["billing_status"]
     if isinstance(subscription, dict) and type(subscription.get("checkout_trial_eligible")) is bool:
         public_subscription["checkout_trial_eligible"] = subscription["checkout_trial_eligible"]
-    for key in ("wechat_available", "alipay_available"):
+    for key in ("wechat_available", "alipay_available", "reward_extended"):
         if isinstance(subscription, dict) and subscription.get(key) is True:
             public_subscription[key] = True
     trial = subscription.get("cardless_trial") if isinstance(subscription, dict) else None
