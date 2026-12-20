@@ -11,7 +11,7 @@
           jianpu: "简谱", staff: "五线谱", metronome: "节拍器", lights: "节拍灯",
           countIn: "预备拍", settings: "练习设置", grouping: "练习分段", length: "每段长度", unit: "小节", section: "每段 {0} 小节",
           display: "谱面与节拍", notation: "谱面", smart: "智能", full: "完整一小节", off: "关闭", one: "1 拍", beats: "{0} 拍",
-          summary: "{0}预备拍", noCount: "无预备拍", pianoLabel: "钢琴音量", vocalLabel: "人声音量", guideLabel: "原唱混入",
+          summary: "{0}预备拍", noCount: "无预备拍", level: "音量", guideLabel: "原唱",
           padded: "前后缓冲", auto: "自动进入下一句", steps: "每句练习流程", lines: "歌词", reset: "恢复默认流程",
           flowHint: "每句按顺序执行，可拖动调整。", addStep: "＋ 添加步骤", stepsFull: "最多 {0} 个步骤",
           paddedHint: "每句开始前提前 1.5 秒播放，结束后延后 0.6 秒", autoHint: "一句完成后自动进入下一句",
@@ -31,7 +31,7 @@
           exit: "Exit", jianpu: "Numbers", staff: "Staff", metronome: "Metronome", lights: "Beat lights",
           countIn: "Count-in", settings: "Settings", grouping: "Practice by", length: "Section length", unit: "bars", section: "{0} bars",
           display: "Score and beat", notation: "Score", smart: "Smart", full: "Full bar", off: "Off", one: "1 beat", beats: "{0} beats",
-          summary: "{0} count-in", noCount: "No count-in", pianoLabel: "Piano vol.", vocalLabel: "Vocal vol.", guideLabel: "Vocal mix",
+          summary: "{0} count-in", noCount: "No count-in", level: "Volume", guideLabel: "Vocals",
           padded: "Lead-in and tail", auto: "Advance automatically", steps: "Practice flow per line", lines: "Lyrics",
           flowHint: "Runs in order for each line. Drag to reorder.", addStep: "＋ Add a step", stepsFull: "At most {0} steps",
           paddedHint: "Start 1.5 s before each line and stop 0.6 s after it", autoHint: "Move on to the next line when one is done",
@@ -58,7 +58,7 @@
   };
   const STEP_WORD = { listen: "listen", vocals: "vocals", melody: "melody", wait: "wait", sing: "sing", replay: "replay", score: "score", retry: "retryStep" };
   const LIMITS = { wait: [0, 10, 0.5, "seconds"], score: [0, 10, 0.5, "seconds"], retry: [0, 100, 5, "points"] };
-  const SLIDERS = { melody: [200, 100, "volume", "pianoLabel"], vocals: [200, 100, "vocalVolume", "vocalLabel"], sing: [100, 0, "guide", "guideLabel"] };  // max, default, accessible name, short label
+  const SLIDERS = { melody: [200, 100, "volume", "level"], vocals: [200, 100, "vocalVolume", "level"], sing: [100, 0, "guide", "guideLabel"] };  // max, default, accessible name, short label
   const MAX_STEPS = 20;  // the controller refuses a longer flow
   const view = { learn: null, sheet: null, line: -1, signature: "", interactive: false, staffNotes: [], notation: load("notation", "jianpu"),
                  beat: load("beat", "lights") === "off" ? "off" : "lights", metronome: load("metronome", "") === "1", verdictKey: "", sheetKey: "",
