@@ -503,6 +503,8 @@ body { height: auto; min-height: 100dvh; overflow: visible; padding-bottom: var(
 #subscription-payments { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 18px; }
 .subscription-payment-row { display: flex; align-items: center; gap: 14px; background: var(--theme-c-3a2859); border-radius: 10px; padding: 7px; max-width: 444px; margin-top: 10px; }
 .subscription-payment-row .settings-action { flex: 0 0 114px; min-height: 38px; font-size: 14px; }
+.subscription-wallet-buttons { display: grid; flex: 0 0 114px; gap: 7px; }
+#subscription-alipay { background: #1262cf; color: white; }
 #subscription-wechat { background: #087d4a; color: white; }
 #subscription-card { background: var(--theme-c-6545d6); color: var(--theme-c-fff); }
 .subscription-payment-row .settings-note { margin: 0; line-height: 1.65; font-size: 13px; }

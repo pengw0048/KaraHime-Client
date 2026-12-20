@@ -342,8 +342,11 @@
           <div id="subscription-payments" hidden>
             <h4 class="subscription-step"><b>2</b>选择支付方式</h4>
             <div class="subscription-payment-row">
-              <button type="button" id="subscription-wechat" class="settings-action" aria-describedby="subscription-wechat-note">微信支付</button>
-              <p id="subscription-wechat-note" class="settings-note"><span id="subscription-duration"></span><span id="subscription-bonus" hidden>，<strong>首购赠 7 天</strong></span>，不自动续费</p>
+              <div class="subscription-wallet-buttons">
+                <button type="button" id="subscription-wechat" class="settings-action" aria-describedby="subscription-wallet-note">微信支付</button>
+                <button type="button" id="subscription-alipay" class="settings-action" aria-describedby="subscription-wallet-note">支付宝</button>
+              </div>
+              <p id="subscription-wallet-note" class="settings-note"><span id="subscription-duration"></span><span id="subscription-bonus" hidden>，<strong>首购赠 7 天</strong></span>，不自动续费</p>
             </div>
             <div class="subscription-payment-row" id="subscription-card-row">
               <button type="button" id="subscription-card" class="settings-action secondary" aria-describedby="subscription-card-note">银行卡</button>
@@ -352,7 +355,7 @@
           </div>
           <details id="subscription-promotion" class="subscription-promotion" hidden>
             <summary data-i18n="有优惠码或推荐码？">有优惠码或推荐码？</summary>
-            <p class="settings-note" id="subscription-promotion-wallet-note" hidden>优惠码和推荐码仅用于订阅，不适用于微信支付。</p>
+            <p class="settings-note" id="subscription-promotion-wallet-note" hidden>优惠码和推荐码仅用于订阅，不适用于月卡或年卡的一次性购买。</p>
             <form id="subscription-promotion-form" class="subscription-login-form">
               <label class="field-label" for="subscription-promotion-code" data-i18n="优惠码或推荐码">优惠码或推荐码</label>
               <input id="subscription-promotion-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="200" required>

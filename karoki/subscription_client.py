@@ -335,8 +335,9 @@ def _public_account(document: dict) -> dict:
         public_subscription["billing_status"] = subscription["billing_status"]
     if isinstance(subscription, dict) and type(subscription.get("checkout_trial_eligible")) is bool:
         public_subscription["checkout_trial_eligible"] = subscription["checkout_trial_eligible"]
-    if isinstance(subscription, dict) and subscription.get("wechat_available") is True:
-        public_subscription["wechat_available"] = True
+    for key in ("wechat_available", "alipay_available"):
+        if isinstance(subscription, dict) and subscription.get(key) is True:
+            public_subscription[key] = True
     trial = subscription.get("cardless_trial") if isinstance(subscription, dict) else None
     if isinstance(trial, dict):
         public_trial = {"eligible": trial.get("eligible") is True}
@@ -619,7 +620,7 @@ class SubscriptionClient:
 
     def open_billing(self, action: str, promotion_code: str | None = None, plan: str = "monthly",
                      method: str = "card") -> dict:
-        if method not in ("card", "wechat_pay") or (method == "wechat_pay" and (action != "checkout" or promotion_code)):
+        if method not in ("card", "wechat_pay", "alipay") or (method != "card" and (action != "checkout" or promotion_code)):
             raise SubscriptionError("invalid_billing_action", 400)
         if action not in {"checkout", "portal"}:
             raise SubscriptionError("invalid_billing_action", 400)
