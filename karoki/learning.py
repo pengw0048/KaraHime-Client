@@ -4,6 +4,7 @@ retry)."""
 from __future__ import annotations
 
 import asyncio
+from bisect import bisect_left
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -83,6 +84,8 @@ class LearnRunner:
     actions: Actions
     steps: list[dict] = field(default_factory=default_steps)
     padded: bool = False
+    count_in: bool = False
+    sheet: dict = field(default_factory=dict)
     auto_next: bool = True
     line: int = 0
     running: bool = False
@@ -124,8 +127,31 @@ class LearnRunner:
             self.running, self.current, self.note = False, None, ""
             self.actions.changed()
 
-    async def run_line(self, index: int) -> None:
+    def count_beats(self, index: int) -> list[float]:
+        """Use the written entrance, including the beat of a pickup but never the first sung downbeat."""
+        beats = self.sheet.get("beats", [])
+        if not self.count_in or not beats:
+            return []
+        items = self.sheet["lines"][index]["items"]
+        entrance = next((it["t"] for it in items if it["type"] == "note"), self.lines[index]["start"])
+        stop = bisect_left(beats, entrance)
+        cues = beats[max(0, stop - 3):stop]
+        # A tracker can drop out in a quiet passage. Avoid counting down several seconds too early.
+        tempo = self.sheet.get("tempo")
+        if cues and tempo and entrance - cues[-1] > 2 * (60 / tempo):
+            end = min(entrance, self.lines[index]["start"])
+            return [round(end - k * 60 / tempo, 3) for k in (3, 2, 1) if end >= k * 60 / tempo]
+        return cues
+
+    def bounds(self, index: int) -> tuple[float, float]:
         start, end = segment(self.lines, index, self.duration, self.padded)
+        beats = self.count_beats(index)
+        if beats:
+            # Give the stage clock time to schedule the first click after seeking.
+            start = min(start, max(0.0, beats[0] - 0.2))
+        return start, end
+
+    async def run_line(self, index: int) -> None:
         tries, last_sing, latest, k = 0, None, None, 0
         while k < len(self.steps):
             step = self.steps[k]
@@ -147,6 +173,7 @@ class LearnRunner:
                 continue
             self.current, self.note = step, f"retry:{tries + 1}" if tries else ""
             self.actions.changed()
+            start, end = self.bounds(index)
             if step["type"] == "listen":
                 await self.actions.play(index, start, end, "original")
             elif step["type"] == "vocals":

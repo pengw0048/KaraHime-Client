@@ -2896,9 +2896,10 @@ class Pipeline:
         try:
             saved = json.loads(row[0]) if row else {}
             return {"steps": validate_steps(saved.get("steps", default_steps())),
+                    "count_in": saved.get("count_in") is True,
                     "padded": saved.get("padded") is True, "auto_next": saved.get("auto_next", True) is not False}
         except (ValueError, TypeError, KeyError, AttributeError):
-            return {"steps": validate_steps(default_steps()), "padded": False, "auto_next": True}
+            return {"steps": validate_steps(default_steps()), "padded": False, "count_in": False, "auto_next": True}
 
     def _save_learn_settings(self, settings: dict) -> None:
         self.db.execute("INSERT OR REPLACE INTO learn_settings(id, payload) VALUES (1, ?)", (json.dumps(settings),))
@@ -2914,6 +2915,7 @@ class Pipeline:
                  "sheet_id": learning.get("sheet_id"), "microphones": sum(bool(m._status["running"]) for m in managers)}
         if runner is not None:
             state.update(line=runner.line, lines=len(runner.lines), running=runner.running, padded=runner.padded,
+                         count_in=runner.count_in, count_beats=runner.count_beats(runner.line),
                          auto_next=runner.auto_next, steps=runner.steps, step=runner.current["id"] if runner.current else None,
                          note=runner.note, scores={str(k): round(v) for k, v in runner.scores.items()})
             if self.scoring is not None:
@@ -2924,13 +2926,13 @@ class Pipeline:
         return {"learning": self._learn_state()}
 
     async def learn(self, action: str, line: int | None = None, steps: list | None = None,
-                    padded: bool | None = None, auto_next: bool | None = None) -> dict:
+                    padded: bool | None = None, auto_next: bool | None = None, count_in: bool | None = None) -> dict:
         """Learn mode controls: enter, exit, select, start, stop, next, previous, steps, settings."""
         async with self._learn_lock:  # one control at a time: a double click must not race the run it restarts
-            return await self._learn_action(action, line, steps, padded, auto_next)
+            return await self._learn_action(action, line, steps, padded, auto_next, count_in)
 
     async def _learn_action(self, action: str, line: int | None, steps: list | None, padded: bool | None,
-                            auto_next: bool | None) -> dict:
+                            auto_next: bool | None, count_in: bool | None) -> dict:
         from karoki.learning import validate_steps
         if action == "enter":
             await self._enter_learning()
@@ -2970,12 +2972,15 @@ class Pipeline:
             if steps is not None:
                 # A removed running step's id is never given to a new step, which the run would take for it.
                 settings["steps"] = validate_steps(steps, after=runner.last_id if runner is not None else 0)
+            if count_in is not None:
+                settings["count_in"] = count_in
             if padded is not None:
                 settings["padded"] = bool(padded)
             if auto_next is not None:
                 settings["auto_next"] = bool(auto_next)
             self._save_learn_settings(settings)
             if runner is not None:
+                runner.count_in = settings["count_in"]
                 runner.padded, runner.auto_next = settings["padded"], settings["auto_next"]
                 if steps is not None:
                     runner.set_steps(settings["steps"])
@@ -3098,16 +3103,15 @@ class Pipeline:
         settings = self._learn_settings()
         duration = self.player_state.get("duration_s") or (notes["lines"][-1]["end"] + 5 if notes["lines"] else 0)
         runner = LearnRunner(notes["lines"], float(duration), self._LearnActions(self), steps=settings["steps"],
-                             padded=settings["padded"], auto_next=settings["auto_next"])
+                             sheet=sheet, count_in=settings["count_in"], padded=settings["padded"], auto_next=settings["auto_next"])
         learning.update(status="ready", runner=runner, sheet=sheet, notes=notes, take=None,
                         sheet_id=hashlib.sha256(json.dumps(sheet, sort_keys=True).encode()).hexdigest()[:16])
         await self._learn_cue(0)
 
     async def _learn_cue(self, index: int) -> None:
         """Paused at the start of a line, so the sheet shows it."""
-        from karoki.learning import segment
         runner = self.learning["runner"]
-        start, _ = segment(runner.lines, index, runner.duration, runner.padded)
+        start, _ = runner.bounds(index)
         await self._player_call(self.player.pause, True)
         await self._learn_seek(start)
 
