@@ -21,8 +21,7 @@ STEP_TYPES = {
     "retry": {"value": 60.0, "min": 0.0, "max": 100.0},
 }
 DEFAULT_STEPS = (("listen", None), ("sing", None), ("replay", None), ("score", 2.0))
-LEAD_S, TAIL_S = 1.5, 0.6  # padding around a line when padding is on
-TAIL_MAX_S = 1.5  # without padding, a long interlude after a line is cut this long after it ends
+TAIL_S = 0.6
 RETRIES = 2
 
 
@@ -141,15 +140,11 @@ def bar_practice(notes: dict, sheet: dict, duration: float, bars: int) -> tuple[
     return {**notes, "notes": targets, "lines": lines}, {**sheet, "lines": entries}
 
 
-def segment(lines: list[dict], index: int, duration: float, padded: bool) -> tuple[float, float]:
-    """Seconds of the song a line plays: padded around the line, or up to the next line with interludes cut."""
+def segment(lines: list[dict], index: int, duration: float) -> tuple[float, float]:
+    """Allow the last syllable to ring out without playing into the next line or section."""
     line = lines[index]
-    if padded:
-        return max(0.0, line["start"] - LEAD_S), min(duration, line["end"] + TAIL_S)
-    if "measure" in line:
-        return line["start"], line["end"]
     following = lines[index + 1]["start"] if index + 1 < len(lines) else duration
-    return line["start"], min(duration, following, line["end"] + TAIL_MAX_S)
+    return line["start"], min(duration, following, line["end"] + TAIL_S)
 
 
 class Actions(Protocol):
@@ -168,7 +163,6 @@ class LearnRunner:
     duration: float
     actions: Actions
     steps: list[dict] = field(default_factory=default_steps)
-    padded: bool = False
     count_in: bool | CountMode = False
     sheet: dict = field(default_factory=dict)
     auto_next: bool = True
@@ -215,7 +209,7 @@ class LearnRunner:
     def count_beats(self, index: int) -> list[float]:
         """Use the written entrance, including the beat of a pickup but never the first sung downbeat."""
         beats = self.sheet.get("beats", [])
-        if not self.count_in or not beats or (self.current and self.current["type"] != "sing"):
+        if not self.count_in or not beats:
             return []
         entry = self.sheet["lines"][index]
         part = entry["parts"][0] if "parts" in entry else entry
@@ -255,7 +249,7 @@ class LearnRunner:
         return cues
 
     def bounds(self, index: int) -> tuple[float, float]:
-        start, end = segment(self.lines, index, self.duration, self.padded)
+        start, end = segment(self.lines, index, self.duration)
         beats = self.count_beats(index)
         if beats:
             # Give the stage clock time to schedule the first click after seeking.

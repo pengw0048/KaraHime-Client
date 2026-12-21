@@ -2904,10 +2904,10 @@ class Pipeline:
                     "count_in": count if count in get_args(CountMode) else count is True,
                     "preferred_bars": preferred if type(preferred) is int and 1 <= preferred <= 10000 else 4,
                     "bars": bars if type(bars) is int and 0 <= bars <= 10000 else 0,
-                    "padded": saved.get("padded") is True, "auto_next": saved.get("auto_next", True) is not False}
+                    "auto_next": saved.get("auto_next", True) is not False}
         except (ValueError, TypeError, KeyError, AttributeError):
             return {"steps": validate_steps(default_steps()), "bars": 0, "preferred_bars": 4,
-                    "count_in": False, "padded": False, "auto_next": True}
+                    "count_in": False, "auto_next": True}
 
     def _save_learn_settings(self, settings: dict) -> None:
         self.db.execute("INSERT OR REPLACE INTO learn_settings(id, payload) VALUES (1, ?)", (json.dumps(settings),))
@@ -2925,7 +2925,7 @@ class Pipeline:
             state.update(bars=learning.get("bars", 0), max_bars=learning.get("max_bars", 0),
                          preferred_bars=learning.get("preferred_bars", 4),
                          count_in=runner.count_in, count_beats=runner.count_beats(runner.line),
-                         line=runner.line, lines=len(runner.lines), running=runner.running, padded=runner.padded,
+                         line=runner.line, lines=len(runner.lines), running=runner.running,
                          auto_next=runner.auto_next, steps=runner.steps, step=runner.current["id"] if runner.current else None,
                          note=runner.note, scores={str(k): round(v) for k, v in runner.scores.items()})
             if self.scoring is not None:
@@ -2936,13 +2936,13 @@ class Pipeline:
         return {"learning": self._learn_state()}
 
     async def learn(self, action: str, line: int | None = None, steps: list | None = None,
-                    padded: bool | None = None, auto_next: bool | None = None, count_in: bool | CountMode | None = None,
+                    auto_next: bool | None = None, count_in: bool | CountMode | None = None,
                     bars: int | None = None) -> dict:
         """Learn mode controls: enter, exit, select, start, stop, next, previous, steps, settings."""
         async with self._learn_lock:  # one control at a time: a double click must not race the run it restarts
-            return await self._learn_action(action, line, steps, padded, auto_next, count_in, bars)
+            return await self._learn_action(action, line, steps, auto_next, count_in, bars)
 
-    async def _learn_action(self, action: str, line: int | None, steps: list | None, padded: bool | None,
+    async def _learn_action(self, action: str, line: int | None, steps: list | None,
                             auto_next: bool | None, count_in: bool | CountMode | None, bars: int | None) -> dict:
         from karoki.learning import validate_steps
         if action == "enter":
@@ -2986,8 +2986,6 @@ class Pipeline:
                 settings["steps"] = validate_steps(steps, after=runner.last_id if runner is not None else 0)
             if count_in is not None:
                 settings["count_in"] = count_in
-            if padded is not None:
-                settings["padded"] = bool(padded)
             if auto_next is not None:
                 settings["auto_next"] = bool(auto_next)
             regroup = bars is not None and bars != self.learning.get("bars")
@@ -3015,7 +3013,7 @@ class Pipeline:
             self._save_learn_settings(settings)
             if runner is not None:
                 runner.count_in = settings["count_in"]
-                runner.padded, runner.auto_next = settings["padded"], settings["auto_next"]
+                runner.auto_next = settings["auto_next"]
                 if steps is not None:
                     runner.set_steps(settings["steps"])
                 if regroup:
@@ -3151,7 +3149,7 @@ class Pipeline:
         if self.learning is not learning:
             return
         runner = LearnRunner(notes["lines"], float(duration), self._LearnActions(self), steps=settings["steps"],
-                             count_in=settings["count_in"], padded=settings["padded"], auto_next=settings["auto_next"])
+                             count_in=settings["count_in"], auto_next=settings["auto_next"])
         learning.update(status="ready", runner=runner)
         self._set_practice_sheet(sheet, bars)
         await self._learn_cue(0)

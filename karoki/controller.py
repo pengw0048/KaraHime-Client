@@ -126,7 +126,6 @@ class LearnRequest(BaseModel):
     action: Literal["enter", "exit", "retry", "select", "start", "stop", "next", "previous", "steps", "settings"]
     line: int | None = Field(default=None, ge=0, le=10000)
     steps: list[dict] | None = Field(default=None, max_length=20)
-    padded: bool | None = None
     count_in: StrictBool | CountMode | None = None
     auto_next: bool | None = None
     bars: int | None = Field(default=None, strict=True, ge=0, le=10000)
