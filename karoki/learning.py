@@ -209,7 +209,7 @@ class LearnRunner:
     def count_beats(self, index: int) -> list[float]:
         """Use the written entrance, including the beat of a pickup but never the first sung downbeat."""
         beats = self.sheet.get("beats", [])
-        if not self.count_in or not beats or (self.current and self.current["type"] in ("wait", "score", "retry")):
+        if not self.count_in or not beats:
             return []
         entry = self.sheet["lines"][index]
         part = entry["parts"][0] if "parts" in entry else entry
