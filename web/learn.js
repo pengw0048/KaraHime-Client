@@ -12,9 +12,9 @@
           countIn: "预备拍", settings: "练习设置", grouping: "练习分段", length: "每段长度", unit: "小节", unitOne: "小节", sectionOne: "每段 1 小节", section: "每段 {0} 小节",
           display: "谱面与节拍", notation: "谱面", smart: "智能", full: "完整一小节", off: "关闭", one: "1 拍", beats: "{0} 拍",
           summary: "{0}预备拍", noCount: "无预备拍", level: "音量", guideLabel: "原唱",
-          padded: "前后缓冲", auto: "自动进入下一句", steps: "每句练习流程", lines: "歌词", reset: "恢复默认流程",
+          auto: "自动进入下一句", steps: "每句练习流程", lines: "歌词", reset: "恢复默认流程",
           flowHint: "每句按顺序执行，可拖动调整。", addStep: "＋ 添加步骤", stepsFull: "最多 {0} 个步骤",
-          paddedHint: "每句开始前提前 1.5 秒播放，结束后延后 0.6 秒", autoHint: "一句完成后自动进入下一句",
+          autoHint: "一句完成后自动进入下一句",
           ready: "选择一句后点击开始", micMissing: "启用麦克风后才能评分和回放", retry: "第 {0} 次演唱",
           runFailed: "这次学唱中断了，请点击开始重试。", operationFailed: "学唱操作失败，请重试。",
           listen: "聆听原唱", vocals: "聆听人声", vocalVolume: "人声音量", guide: "混入原唱的比例", melody: "播放旋律", volume: "钢琴音量", wait: "等待", sing: "跟伴奏演唱", replay: "回放我的演唱", score: "查看评分", retryStep: "未达标时重唱",
@@ -32,9 +32,9 @@
           countIn: "Count-in", settings: "Settings", grouping: "Practice by", length: "Section length", unit: "bars", unitOne: "bar", sectionOne: "1 bar", section: "{0} bars",
           display: "Score and beat", notation: "Score", smart: "Smart", full: "Full bar", off: "Off", one: "1 beat", beats: "{0} beats",
           summary: "{0} count-in", noCount: "No count-in", level: "Volume", guideLabel: "Vocals",
-          padded: "Lead-in and tail", auto: "Advance automatically", steps: "Practice flow per line", lines: "Lyrics",
+          auto: "Advance automatically", steps: "Practice flow per line", lines: "Lyrics",
           flowHint: "Runs in order for each line. Drag to reorder.", addStep: "＋ Add a step", stepsFull: "At most {0} steps",
-          paddedHint: "Start 1.5 s before each line and stop 0.6 s after it", autoHint: "Move on to the next line when one is done",
+          autoHint: "Move on to the next line when one is done",
           reset: "Restore the default flow", ready: "Choose a line, then press Start", micMissing: "Turn on a microphone to score and replay your singing",
           retry: "Attempt {0}", listen: "Listen", vocals: "Vocals only", vocalVolume: "Vocal volume", guide: "Original vocal mixed in", melody: "Melody", volume: "Piano volume", wait: "Wait", sing: "Sing", replay: "Play back", score: "Score",
           retryStep: "Retry if below", seconds: "s", points: "pts", less: "Less", more: "More", remove: "Remove step",
@@ -49,12 +49,12 @@
     zh: { byLine: "按歌词行", byBar: "按小节", count: "每段小节数", missing: "这首歌缺少小节信息",
           line: "第 {0}/{1} 段", range: "第 {0}–{1} 小节", pickup: "弱起", prev: "上一段", next: "下一段",
           auto: "自动进入下一段", steps: "每段练习流程", lines: "练习段落", flowHint: "每段按顺序执行，可拖动调整。",
-          paddedHint: "每段开始前提前 1.5 秒播放，结束后延后 0.6 秒", autoHint: "一段完成后自动进入下一段",
+          autoHint: "一段完成后自动进入下一段",
           ready: "选择一段后点击开始" },
     en: { byLine: "Lyrics", byBar: "Bars", count: "Bars per section", missing: "No bar timing for this song",
           line: "Section {0}/{1}", range: "Bars {0}–{1}", pickup: "Pickup", steps: "Practice flow per section", lines: "Sections",
           flowHint: "Runs in order for each section. Drag to reorder.", autoHint: "Advance to the next section when done",
-          paddedHint: "Start 1.5 s before each section and stop 0.6 s after it", ready: "Choose a section, then press Start" },
+          ready: "Choose a section, then press Start" },
   };
   const STEP_WORD = { listen: "listen", vocals: "vocals", melody: "melody", wait: "wait", sing: "sing", replay: "replay", score: "score", retry: "retryStep" };
   const LIMITS = { wait: [0, 10, 0.5, "seconds"], score: [0, 10, 0.5, "seconds"], retry: [0, 100, 5, "points"] };
@@ -110,7 +110,6 @@
         <option value="1" data-word="one"></option><option value="2"></option><option value="3"></option><option value="4"></option>
         <option value="" data-word="off"></option></select></label>
       <hr>
-      <label><span data-word="padded"></span><input type="checkbox" class="padded"></label>
       <label><span data-word="auto"></span><input type="checkbox" class="auto"></label>
     </details>
     <h2 class="steps-title"></h2><p class="flow-hint"></p><ol class="steps"></ol><button class="reset"></button></div>
@@ -145,7 +144,6 @@
     if (count.value && !window.webkit?.messageHandlers?.stage) audio();
     post({ action: "settings", count_in: count.value || false });
   };
-  q(".padded").onclick = () => post({ action: "settings", padded: !view.learn?.padded });
   q(".auto").onclick = () => post({ action: "settings", auto_next: !view.learn?.auto_next });
   q(".notation").onchange = () => { view.notation = q(".notation").value; save("notation", view.notation); renderControls(); renderSheet(); };
   q(".metronome").onclick = () => {
@@ -211,7 +209,6 @@
     const grouping = !learn.bars ? w("byLine") : w(single ? "sectionOne" : "section", learn.bars);
     const cue = count.value ? w("summary", count.selectedOptions[0].text) : w("noCount");
     q(".brief").textContent = grouping + " · " + cue;
-    q(".padded").checked = !!learn.padded; q(".padded").parentElement.title = w("paddedHint");
     q(".auto").checked = !!learn.auto_next; q(".auto").parentElement.title = w("autoHint");
     q(".steps-title").textContent = w("steps"); q(".flow-hint").textContent = w("flowHint");
     q(".lines-title").textContent = w("lines");
@@ -705,6 +702,9 @@
   const LOOKAHEAD = 0.25;
   function tickMetronome(t, playing) {
     if (!playing || t === null || !view.sheet) { view.lastTick = -1; return; }
+    // Consecutive steps can seek back to the same single click between two playing frames.
+    if (t < view.tickTime - 0.3) view.lastTick = -1;
+    view.tickTime = t;
     const cues = view.learn.count_beats || [];
     let next = cues.find(x => x >= t);
     // At the start of a song the first playing frame can arrive just after the first click.
@@ -798,7 +798,7 @@
     if (view.learn?.count_beats?.length !== learn.count_beats?.length) view.line = -1;
     view.learn = learn;
     const signature = JSON.stringify([learn.status, learn.error, learn.sheet_id, learn.bars, learn.line, learn.running, learn.steps, learn.step, learn.note, learn.scores,
-                                      learn.padded, learn.count_in, learn.preferred_bars, learn.auto_next, learn.microphones, S.state.language, !!S.state.notes]);
+                                      learn.count_in, learn.preferred_bars, learn.auto_next, learn.microphones, S.state.language, !!S.state.notes]);
     if (signature !== view.signature) { view.signature = signature; renderControls(); }
     if (learn.status === "downloading" && learn.download_percent > 0) {
       const bar = sheetBox.querySelector("progress");
