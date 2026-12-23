@@ -438,15 +438,26 @@
         if (notes[k].dataset.slur !== "start") continue;
         let end = k; while (notes[end + 1]?.dataset.slur === "cont") end++;
         if (end === k) continue;
-        const a = notes[k].querySelector(".num").getBoundingClientRect(), b = notes[end].querySelector(".num").getBoundingClientRect();
-        if (Math.abs(a.top - b.top) > 4) continue;  // wrapped onto two rows
-        let top = Math.min(a.top, b.top);
-        for (const n of notes.slice(k, end + 1)) { const up = n.querySelector(".up"); if (up.textContent) top = Math.min(top, up.getBoundingClientRect().top); }
-        const x0 = a.left - box.left + 2, x1 = b.right - box.left - 2, y = top - box.top - 4, lift = Math.min(14, 6 + (x1 - x0) / 12);
-        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        path.setAttribute("d", `M ${x0} ${y} Q ${(x0 + x1) / 2} ${y - lift * 2} ${x1} ${y}`);
-        path.dataset.notes = notes.slice(k, end + 1).map(n => n.dataset.note).join(",");
-        svg.append(path);
+        const group = notes.slice(k, end + 1);
+        const nums = group.map(n => n.querySelector(".num").getBoundingClientRect());
+        // Leave the arc open at each line break, even when only one note wraps.
+        for (let first = 0, last; first < group.length; first = last + 1) {
+          last = first;
+          while (last + 1 < group.length && Math.abs(nums[last + 1].top - nums[first].top) <= 4) last++;
+          const row = group.slice(first, last + 1);
+          let top = nums[first].top;
+          for (const n of row) { const up = n.querySelector(".up"); if (up.textContent) top = Math.min(top, up.getBoundingClientRect().top); }
+          const left = first > 0, right = last < group.length - 1;
+          const x0 = nums[first].left - box.left + (left ? -10 : 2);
+          const x1 = nums[last].right - box.left + (right ? 10 : -2);
+          const y = top - box.top - 4, lift = Math.min(14, 6 + (x1 - x0) / 12);
+          const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          const control = y - lift * (left !== right ? 1 : 2);
+          path.setAttribute("d", `M ${x0} ${left ? y - lift : y} Q ${(x0 + x1) / 2} ${control} ${x1} ${right ? y - lift : y}`);
+          path.dataset.notes = row.map(n => n.dataset.note).join(",");
+          svg.append(path);
+        }
+        k = end;
       }
       staff.append(svg);
     }
@@ -701,7 +712,7 @@
   }
   const LOOKAHEAD = 0.25;
   function tickMetronome(t, playing) {
-    if (!playing || t === null || !view.sheet) { view.lastTick = -1; return; }
+    if (!view.metronome || !playing || t === null || !view.sheet) { view.lastTick = -1; return; }
     // Consecutive steps can seek back to the same single click between two playing frames.
     if (t < view.tickTime - 0.3) view.lastTick = -1;
     view.tickTime = t;
@@ -709,7 +720,7 @@
     let next = cues.find(x => x >= t);
     // At the start of a song the first playing frame can arrive just after the first click.
     if (view.lastTick < cues[0] && t > cues[0] && t - cues[0] < 0.12) next = cues[0];
-    if (view.metronome && (next === undefined || t < cues[0])) {
+    if (next === undefined || t < cues[0]) {
       const beats = view.sheet.beats || [];
       let lo = 0, hi = beats.length;
       while (lo < hi) { const mid = (lo + hi) >> 1; if (beats[mid] < t) lo = mid + 1; else hi = mid; }
