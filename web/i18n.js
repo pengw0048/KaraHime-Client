@@ -109,6 +109,7 @@
   "搜索中": "Searching",
   "正在唱": "Singing now",
   "可以唱": "Ready to sing",
+  "可以唱 · 无歌词": "Ready to sing · No lyrics",
   "准备完成": "Ready",
   "准备中": "Preparing",
   "等待准备": "Waiting to prepare",

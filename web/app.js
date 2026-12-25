@@ -1701,9 +1701,13 @@ function queueStatus(item) {
 function updateQueueStatus(badge, item) {
   const ready = !!item.ready;
   badge.hidden = item.prepare_state === "preparing";
-  const label = queueStatus(item);
+  const noLyrics = ready && !item.lyrics_ready && item.lyric_has_text === false;
+  const label = noLyrics ? t("可以唱 · 无歌词") : queueStatus(item);
   if (ready) {
     if (!badge.querySelector(".local-check")) badge.replaceChildren(uiIcon("check", "local-check"));
+    const missing = badge.querySelector(".no-lyrics");
+    if (noLyrics && !missing) badge.append(uiIcon("captions-off", "no-lyrics"));
+    else if (!noLyrics && missing) missing.remove();
     badge.setAttribute("role", "img");
   } else {
     setText(badge, label);
@@ -1773,14 +1777,11 @@ function updateQueueCard(card, item, index) {
   detail.setAttribute("aria-label", metadata.label);
   updateQueueStatus(card.querySelector(".queue-status"), item);
   const reason = card.querySelector(".queue-reason");
-  const lyricsFinished = item.prepare_state === "ready" || item.prepare_state === "partial";
-  const lyricsMissing = lyricsFinished && !item.lyrics_ready && (item.lyric_has_text === false
-    || ["no_reference_source", "unavailable_service"].includes(item.lyrics_reason));
   setText(reason, t(item.error_hint || ""));
   reason.hidden = !item.error_hint;
   const actions = card.querySelector(".queue-actions");
   const cancel = actions.querySelector('[data-action="cancel"]');
-  const showRetry = item.prepare_state === "failed" || !!item.last_error || lyricsMissing;
+  const showRetry = item.prepare_state === "failed" || (!item.ready && !!item.last_error);
   let retry = actions.querySelector('[data-action="retry"]');
   if (showRetry && !retry) {
     retry = songAction("retry", "", "small-action queue-retry");
