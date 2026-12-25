@@ -1777,8 +1777,9 @@ function updateQueueCard(card, item, index) {
   detail.setAttribute("aria-label", metadata.label);
   updateQueueStatus(card.querySelector(".queue-status"), item);
   const reason = card.querySelector(".queue-reason");
-  setText(reason, t(item.error_hint || ""));
-  reason.hidden = !item.error_hint;
+  const hint = item.ready ? "" : item.error_hint;
+  setText(reason, t(hint || ""));
+  reason.hidden = !hint;
   const actions = card.querySelector(".queue-actions");
   const cancel = actions.querySelector('[data-action="cancel"]');
   const showRetry = item.prepare_state === "failed" || (!item.ready && !!item.last_error);
