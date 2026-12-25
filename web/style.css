@@ -175,7 +175,8 @@ body[data-view="queue"] .queue-section { box-shadow: inset 2px 0 var(--theme-c-8
 .queue-card .song-title { font-size: 12px; }
 .queue-card .song-detail { margin-top: 3px; }
 .queue-status { display: inline-block; margin-top: 7px; padding: 4px 6px; background: var(--theme-c-3c2d62); color: var(--theme-c-c5b6ed); border-radius: 3px; font-size: 10px; }
-.queue-status.ready { display: inline-flex; align-items: center; padding: 0; color: var(--theme-c-7fc6c8); background: none; }
+.queue-status.ready { display: inline-flex; gap: 4px; align-items: center; padding: 0; color: var(--theme-c-7fc6c8); background: none; }
+.queue-status .no-lyrics { width: 16px; height: 16px; color: var(--theme-c-c5b6ed); }
 .queue-status.failed { color: var(--theme-c-ffd0db); background: var(--theme-c-684155); }
 .queue-reason { font-size: 10px; line-height: 1.6; margin-top: 6px; }
 .queue-footer { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-top: 6px; }
