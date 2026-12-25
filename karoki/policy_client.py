@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import gzip
 import json
-import re
 import threading
 
 from karoki.policy_protocol import MAX_REQUEST_BYTES, PROTOCOL_VERSION, validate_payload
@@ -116,12 +115,10 @@ class RemotePolicy:
             raise PolicyServiceError("The policy service returned an incompatible response")
         return response["result"]
 
-    def query_plan(self, query: str, providers: list[str], kind: str = "song") -> dict:
+    def query_plan(self, query: str, providers: list[str]) -> dict:
         # Ordinary platform search is public; recording and lyric decisions stay remote.
-        validate_payload("query_plan", {"query": query, "providers": providers, "kind": kind})
-        suffix = " カラオケ" if re.search(r"[\u3040-\u30ff]", query) else (
-            " 伴奏" if re.search(r"[\u3400-\u9fff]", query) else " instrumental")
-        return {"query": query, "extra_query": query + suffix, "providers": list(providers), "limit": 5}
+        validate_payload("query_plan", {"query": query, "providers": providers})
+        return {"query": query, "providers": list(providers), "limit": 5}
 
     def lyric_search_plan(self, sources: dict) -> dict:
         """Request optional search hypotheses without granting them song identity."""

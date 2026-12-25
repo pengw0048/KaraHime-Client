@@ -113,7 +113,6 @@ class SubscriptionCheckoutRequest(SubscriptionActionRequest):
 class SearchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     query: Annotated[Text, Field(max_length=300)]
-    kind: Literal["song", "instrumental"] = "song"
 
 
 class SearchSettingsRequest(BaseModel):
@@ -529,7 +528,7 @@ def create_app(pipeline, room_token: str | None = None, *, allowed_hosts=("local
 
     @app.post("/api/search")
     async def search(body: SearchRequest):
-        result = await _operation(pipeline.search(body.query) if body.kind == "song" else pipeline.search(body.query, body.kind))
+        result = await _operation(pipeline.search(body.query))
         return library().annotate_search(result) if hasattr(pipeline, "db") else result
 
     @app.get("/api/app-preferences")

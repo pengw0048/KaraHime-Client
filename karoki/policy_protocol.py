@@ -44,12 +44,6 @@ def _query(value) -> str:
     return value
 
 
-def _kind(value) -> str:
-    if value not in ("song", "instrumental"):
-        raise ValueError("Unknown search kind")
-    return value
-
-
 def _providers(value) -> list[str]:
     if (not isinstance(value, list) or not value or len(value) > len(PROVIDERS)
             or any(not isinstance(item, str) or item not in PROVIDERS for item in value)
@@ -66,7 +60,7 @@ def validate_payload(operation: str, payload: dict) -> None:
         raise ValueError("Policy payload must be an object")
     _bounded_json(payload)
     fields = {
-        "query_plan": ({"query", "providers"}, {"kind"}),
+        "query_plan": ({"query", "providers"}, set()),
         "lyric_search_plan": ({"sources"}, set()),
     }
     required, optional = fields[operation]
@@ -74,7 +68,6 @@ def validate_payload(operation: str, payload: dict) -> None:
         raise ValueError("Unexpected or missing policy fields")
     if operation == "query_plan":
         _query(payload["query"])
-        _kind(payload.get("kind", "song"))
         _providers(payload["providers"])
     elif operation == "lyric_search_plan":
         from karoki.lyric_search_contract import validate_sources

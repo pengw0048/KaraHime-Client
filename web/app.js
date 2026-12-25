@@ -1407,7 +1407,9 @@ function resultCard(result, index, { otherVersions = false } = {}) {
   heading.append(title, songBadges(result));
   info.append(heading);
   const metadata = songMetadata(result, { includeSource: !otherVersions });
-  if (metadata.text) {
+  if (result.too_long) {
+    info.append(element("p", "song-detail muted", t("超过 20 分钟，无法点歌")));
+  } else if (metadata.text) {
     const detail = element("p", "song-detail muted", metadata.text);
     detail.title = metadata.text;
     detail.setAttribute("aria-label", metadata.label);
@@ -1420,7 +1422,7 @@ function resultCard(result, index, { otherVersions = false } = {}) {
   add.disabled = !result.result_token;
   let pendingRequestId = null;
   const body = element("div", "result-body");
-  body.tabIndex = 0;
+  body.tabIndex = add.disabled ? -1 : 0;
   body.setAttribute("role", "button");
   body.setAttribute("aria-label", t("点歌：{0}", [result.title || t("歌曲")]));
   body.setAttribute("aria-disabled", String(add.disabled));

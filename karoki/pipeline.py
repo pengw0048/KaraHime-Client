@@ -1377,26 +1377,24 @@ class Pipeline:
                 self._active_downloads[provider] -= 1
             self._preparations_changed.set()
 
-    async def search(self, query: str, kind: str = "song") -> dict:
-        if kind not in ("song", "instrumental"):
-            raise ValueError("Unknown search kind")
+    async def search(self, query: str) -> dict:
+        from karoki.instrumental_detection import instrumental_hint
         from scripts.probe_sources import public_error
         providers = list(self._search_providers())
         log = logging.getLogger(__name__)
         started = time.monotonic()
         log.info("Search requested, providers=%s, queued=%s", ",".join(providers), self.search_lock.locked())
-        plan = await self._worker_call(self.policy.query_plan, query, providers, kind)
-        reports = []
+        plan = await self._worker_call(self.policy.query_plan, query, providers)
         try:
             await asyncio.wait_for(self.search_lock.acquire(), SEARCH_QUEUE_WAIT_S)
         except TimeoutError:
             raise SearchBusy("Another search is still running") from None
         try:
-            # A query can start with "-" (-OZONE-), so it follows "--" and the extra query is joined to its option.
+            # A query can start with "-" (-OZONE-), so it follows "--".
             log.info("Starting source probe after %.2fs", time.monotonic() - started)
             failure = None
             try:
-                output = await self._cli("probe_sources.py", "search", "--extra-query=" + plan["extra_query"],
+                output = await self._cli("probe_sources.py", "search",
                                          "--providers", *providers, "--limit", str(plan["limit"]), "--timeout", "20",
                                          "--", plan["query"], timeout=65)
             except TimeoutError as error:
@@ -1406,55 +1404,59 @@ class Pipeline:
                 failure = error
                 output = getattr(error, "search_output", "")
             ids = re.findall(r"^Search run: (search-\d{8}T\d{6}Z-[0-9a-f]{8})\r?$", output, re.M)
-            for origin, identifier in zip(("main", "extra"), ids):
-                path = ROOT / "data/probes" / (identifier + ".json")
-                try:
-                    report = json.loads(path.read_text(encoding="utf-8")) | {"query_origin": origin}
-                except (OSError, ValueError) as error:
-                    raise RuntimeError(f"Cannot read search report {path.name}") from error
-                report["providers"] = {provider: result for provider, result in report["providers"].items()
-                                       if provider in providers}
-                for provider, result in report["providers"].items():
-                    if result.get("status") != "PASS":
-                        log.warning("Search %s %s %s HTTP=%s: %s", identifier, provider, result.get("status"),
-                                    result.get("http_status"), public_error(result.get("error") or "No results").splitlines()[0])
-                if any(provider.get("status") == "PASS" for provider in report["providers"].values()):
-                    reports.append(report)
-            if failure or not reports:
-                reason = "No source succeeded" if ids else "No search report returned"
-                raise RuntimeError(f"{reason} after {time.monotonic() - started:.2f}s") from failure
+            if not ids:
+                raise RuntimeError(f"No search report returned after {time.monotonic() - started:.2f}s") from failure
+            identifier = ids[0]
+            path = ROOT / "data/probes" / (identifier + ".json")
+            try:
+                report = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as error:
+                raise RuntimeError(f"Cannot read search report {path.name}") from error
+            report["providers"] = {provider: result for provider, result in report["providers"].items()
+                                   if provider in providers}
+            for provider, result in report["providers"].items():
+                if result.get("status") != "PASS":
+                    log.warning("Search %s %s %s HTTP=%s: %s", identifier, provider, result.get("status"),
+                                result.get("http_status"), public_error(result.get("error") or "No results").splitlines()[0])
+            if failure or not any(provider.get("status") == "PASS" for provider in report["providers"].values()):
+                raise RuntimeError(f"No source succeeded after {time.monotonic() - started:.2f}s") from failure
         finally:
             self.search_lock.release()
-        log.info("Search received %d usable reports after %.2fs", len(reports), time.monotonic() - started)
-        public = {"search_id": reports[0]["run_id"], "providers": {}}
+        log.info("Search completed after %.2fs", time.monotonic() - started)
+        public = {"search_id": report["run_id"], "providers": {}}
         kept = {}
-        for report in reports:
-            for provider, result in report["providers"].items():
-                source = public["providers"].setdefault(provider, {"status": "FAIL", "results": [], "error": "这个来源暂时搜不到，请稍后重试"})
-                if result["status"] == "PASS":
-                    source.update(status="PASS", error=None)
-                position = 0
-                for index, item in enumerate(result["results"], 1):
-                    if item.get("provider") != provider or not self._search_result_allowed(item):
-                        continue
-                    position += 1
-                    # Ranking needs every place a recording appeared, including the duplicates dropped here.
-                    slot = [report["query_origin"], provider, position]
-                    identity = asset_key(item)
-                    if identity in kept:
-                        kept[identity]["source_slots"].append(slot)
-                        continue
+        for provider, result in report["providers"].items():
+            passed = result["status"] == "PASS"
+            source = public["providers"][provider] = {
+                "status": "PASS" if passed else "FAIL", "results": [],
+                "error": None if passed else "这个来源暂时搜不到，请稍后重试",
+            }
+            position = 0
+            for index, item in enumerate(result["results"], 1):
+                if item.get("provider") != provider or not self._search_result_allowed(item):
+                    continue
+                position += 1
+                # Ranking needs every place a recording appeared, including the duplicates dropped here.
+                slot = ["main", provider, position]
+                identity = asset_key(item)
+                if identity in kept:
+                    kept[identity]["source_slots"].append(slot)
+                    continue
+                duration = item.get("duration_ms")
+                too_long = isinstance(duration, (int, float)) and duration > 1_200_000
+                token = None
+                if not too_long:
                     token = secrets.token_urlsafe(24)
                     stored = dict(item, _index=index)
                     self.db.execute("INSERT INTO search_results (token,payload) VALUES (?,?)", (token, json.dumps(stored)))
-                    from karoki.instrumental_detection import instrumental_hint
-                    kept[identity] = {name: item.get(name) for name in (
-                        "provider", "video_id", "subitem_id", "title", "uploader", "duration_ms", "thumbnail_url", "rank_in_provider",
-                        "artists", "artist", "album", "media_kind", "music_video_type",
-                    )} | {"result_token": token, "instrumental_hint": instrumental_hint(item)["hinted"], "source_slots": [slot]}
-                    source["results"].append(kept[identity])
+                kept[identity] = {name: item.get(name) for name in (
+                    "provider", "video_id", "subitem_id", "title", "uploader", "duration_ms", "thumbnail_url", "rank_in_provider",
+                    "artists", "artist", "album", "media_kind", "music_video_type",
+                )} | {"result_token": token, "too_long": too_long, "source_slots": [slot],
+                      "instrumental_hint": instrumental_hint(item)["hinted"]}
+                source["results"].append(kept[identity])
         from karoki.search_ranking import rerank_results
-        public.update(await self._worker_call(rerank_results, query, public["providers"], kind))
+        public.update(await self._worker_call(rerank_results, query, public["providers"]))
         return public
 
     @staticmethod
