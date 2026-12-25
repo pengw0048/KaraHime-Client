@@ -1378,6 +1378,7 @@ class Pipeline:
             self._preparations_changed.set()
 
     async def search(self, query: str) -> dict:
+        from karoki.cloud_song import MAX_AUDIO_SECONDS
         from karoki.instrumental_detection import instrumental_hint
         from scripts.probe_sources import public_error
         providers = list(self._search_providers())
@@ -1443,7 +1444,7 @@ class Pipeline:
                     kept[identity]["source_slots"].append(slot)
                     continue
                 duration = item.get("duration_ms")
-                too_long = isinstance(duration, (int, float)) and duration > 1_200_000
+                too_long = isinstance(duration, (int, float)) and duration > MAX_AUDIO_SECONDS * 1000
                 token = None
                 if not too_long:
                     token = secrets.token_urlsafe(24)

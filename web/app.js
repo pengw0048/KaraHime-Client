@@ -1408,7 +1408,7 @@ function resultCard(result, index, { otherVersions = false } = {}) {
   info.append(heading);
   const metadata = songMetadata(result, { includeSource: !otherVersions });
   if (result.too_long) {
-    info.append(element("p", "song-detail muted", t("超过 20 分钟，无法点歌")));
+    info.append(element("p", "song-detail muted", t("超过 10 分钟，无法点歌")));
   } else if (metadata.text) {
     const detail = element("p", "song-detail muted", metadata.text);
     detail.title = metadata.text;

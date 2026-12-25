@@ -1,4 +1,4 @@
-"""Interleave platform rankings and put likely backing tracks last."""
+"""Interleave platform rankings without reordering by title or version."""
 
 from __future__ import annotations
 
@@ -60,9 +60,8 @@ def rerank_results(query: str, providers: dict) -> dict:
                                             unicodedata.normalize("NFKC", title))))
         version = ("original" if marked in ("other", "original") and (item.get("media_kind") == "audio"
                    or item.get("music_video_type") == "MUSIC_VIDEO_TYPE_OMV") else marked)
-        backing = version == "instrumental" or bool(item.get("instrumental_hint"))
         position = min((rank, SOURCES.index(provider)) for _, provider, rank in item["source_slots"])
-        ranked.append(((backing, position), {**item, "version_kind": version}))
+        ranked.append((position, {**item, "version_kind": version}))
     ranked.sort(key=lambda entry: entry[0])
     return {"results": [item for _, item in ranked], "ranking": {
         "method": "source_order", "candidate_count": len(results),

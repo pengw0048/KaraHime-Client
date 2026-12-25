@@ -44,14 +44,15 @@ def test_a_recording_several_sources_returned_takes_its_best_place():
     assert ids(rank("Song Artist", providers)) == ["same", "bili-1", "music-1"]
 
 
-def test_platform_relevance_and_content_order_is_preserved_except_for_backing_tracks():
+@pytest.mark.parametrize("query", ["晴天", "晴天 伴奏"])
+def test_platform_order_is_preserved_for_all_versions(query):
     providers = {"youtube": {"results": [
         item("晴天 伴奏", "backing"), item("Sunny Day", "translated"),
         item("晴天 教程", "tutorial"), item("晴天", "exact"), item("合集", "collection", 1300000)]},
         "bilibili": {"results": [item("晴天 歌ってみた カラオケ", "sung"),
                                 item("晴天 Off Vocal", "off"), item("晴天", "flag", instrumental_hint=True)]}}
-    assert ids(rank("晴天", providers)) == [
-        "sung", "translated", "tutorial", "exact", "collection", "backing", "off", "flag"]
+    assert ids(rank(query, providers)) == [
+        "backing", "sung", "translated", "off", "tutorial", "flag", "exact", "collection"]
 
 
 @pytest.mark.parametrize("title", ["無伴奏合唱 鴻雁", "Song Karaoke sung live", "糸 カラオケ音源で歌ってみた"])
