@@ -257,6 +257,7 @@
   "已试用": "Trial used",
   "订阅服务暂时不可用。": "The subscription service is temporarily unavailable.",
   "云端服务暂时不可用，请稍后重试。": "The cloud service is temporarily unavailable. Try again later.",
+  "超过 10 分钟，无法点歌": "Over 10 minutes. Cannot be queued.",
   "这首歌超过 10 分钟，无法准备。": "This song is longer than 10 minutes and can't be prepared.",
   "这首歌的音频太大，无法准备。": "This song's audio is too large to prepare.",
   "这个版本的音频无法读取，请选择其他版本。": "This version's audio can't be read. Choose another version.",

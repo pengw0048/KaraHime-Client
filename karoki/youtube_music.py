@@ -106,11 +106,10 @@ def search(query, search_id, *, limit=5, timeout=20):
     except Exception as error:
         results = []
         category = {"status": "FAIL", "count": 0, "error": type(error).__name__}
-    results.sort(key=lambda row: (row["music_video_type"] != "MUSIC_VIDEO_TYPE_OMV", row["rank_in_category"]))
     for rank, row in enumerate(results, 1):
         row["rank_in_provider"] = rank
     return {"provider": "youtube_music", "status": "PASS" if results else "FAIL", "results": results,
-            "categories": {"videos": category}, "ranking_basis": "Official music videos first, then user-uploaded videos; audio-only and unknown video types excluded"}
+            "categories": {"videos": category}, "ranking_basis": "Provider order after excluding audio-only and unknown video types"}
 
 
 def recommendations(video_id, *, limit=30, timeout=12):
