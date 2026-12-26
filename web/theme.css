@@ -172,7 +172,7 @@
 :root[data-ui-mode="day"] #subscription-card,
 :root[data-ui-mode="day"] .subscription-guide-steps li[aria-current="step"] .guide-number,
 :root[data-ui-mode="day"] .queue-retry,
-:root[data-ui-mode="day"] .settings-action:not(.secondary) { background: var(--accent); color: var(--theme-ink-brand); }
+:root[data-ui-mode="day"] .settings-action:not(.secondary, [aria-pressed]) { background: var(--accent); color: var(--theme-ink-brand); }
 .theme-controls fieldset { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; min-width: 0; margin: 16px 0 0; padding: 0; border: 0; }
 .theme-controls legend { padding: 0; }
 .theme-controls .theme-hue { grid-template-columns: repeat(3, 1fr); }
@@ -186,7 +186,10 @@
 .theme-mode span::before { content: ""; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 1px solid currentColor; }
 .theme-mode [value="night"] + span::before { background: #191926; }
 @media (max-width: 380px) { .theme-controls .theme-hue { grid-template-columns: repeat(2, 1fr); } }
+.skip-control { color: var(--theme-ink-skip, white); }
+:is(.control, .dock-mic-toggle)[aria-pressed="true"] { color: var(--theme-ink-pressed, white); }
 .primary { color: var(--theme-ink-primary, white); }
+.nav-item.active .nav-count { color: inherit; }
 .nav-item.active { color: var(--theme-ink-navigation, white); }
 .add-song { color: var(--theme-ink-song, white); }
 .song-tab.active, .source-tab.active { color: var(--theme-ink-source, white); }

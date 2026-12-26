@@ -49,6 +49,22 @@ def test_appearance_applies_live_and_survives_reload():
         assert day[:-1] == teal[:-1]  # Preserve neutral surfaces in day mode.
         assert day[-1] != teal[-1]
         assert page.evaluate("getComputedStyle(document.querySelector('#settings')).backgroundColor") == "rgb(255, 255, 255)"
+        # Day-mode accents must preserve readable labels and wallet plan selection.
+        page.check('.theme-hue input[value="355"]')
+        assert page.evaluate("""() => {
+            const skip = document.querySelector('#skip');
+            skip.disabled = false;
+            const count = document.querySelector('#nav-queue-count');
+            const queue = count.closest('button');
+            queue.classList.add('active');
+            const [monthly, yearly] = document.querySelectorAll('.subscription-plan-buttons button');
+            monthly.setAttribute('aria-pressed', 'false');
+            yearly.setAttribute('aria-pressed', 'true');
+            return getComputedStyle(skip).color === 'rgb(255, 255, 255)'
+                && getComputedStyle(count).color === getComputedStyle(queue).color
+                && getComputedStyle(monthly).backgroundColor !== getComputedStyle(yearly).backgroundColor;
+        }""")
+        page.check('.theme-hue input[value="185"]')
         page.uncheck("#theme-background")
         assert page.evaluate("getComputedStyle(document.body, '::before').backgroundImage") == "none"
         page.reload()

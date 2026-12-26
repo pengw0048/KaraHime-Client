@@ -46,7 +46,8 @@
     primary: { background: "7651fa" },
     navigation: { background: "6545d6" },
     song: { background: "6748d8" },
-    lyric: { background: "6246a5" },
+    skip: { background: "7551db" },
+    pressed: { background: "6445ba", foreground: "d6e3ff" },
     source: { background: "513b96" },
     settings: { background: "413064", foreground: "d8c9f4" },
     close: { background: "493365", foreground: "ddcef4" },
@@ -88,7 +89,7 @@
         hue = 260;
         chroma = .005;
       } else if (tinted && chroma >= .14 && lightness < .72) {
-        lightness = .50;
+        lightness = .49;
       } else {
         lightness = Math.max(.22, 1.24 - 1.06 * lightness);
         if (tinted) { hue = 260; chroma = .012; }
