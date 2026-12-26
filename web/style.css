@@ -1,7 +1,7 @@
 :root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif; color: var(--theme-c-f3efff); background: var(--theme-c-171331); font-size: 14px; --muted: var(--theme-c-aaa4cb); --line: var(--theme-c-413569); --accent: var(--theme-c-7957ff); --dock-height: 190px; }
 * { box-sizing: border-box; }
-body { margin: 0; height: 100dvh; overflow: hidden; isolation: isolate; background: var(--theme-c-171331); }
-body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: url("/assets/scene-desktop-v2.png") right top / cover no-repeat; }
+body { --scene: url("/assets/scene-desktop-v2.png"); margin: 0; height: 100dvh; overflow: hidden; isolation: isolate; background: var(--theme-c-171331); }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--scene) right top / cover no-repeat; }
 button, input { font: inherit; }
 .ui-icon { display: block; width: 24px; height: 24px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .button-icon { width: 20px; height: 20px; margin: auto; }
@@ -387,7 +387,7 @@ body[data-playback-collapsed="true"] .playback-toggle svg { transform: rotate(18
 @media (max-width: 760px) {
   /* iOS zooms the page when a focused field is smaller than 16px. */
   select, input:not([type="range"]):not([type="checkbox"]):not([type="color"]), textarea { font-size: 16px; }
-  body::before { background-image: url("/assets/scene-mobile-v2.png"); }
+  body { --scene: url("/assets/scene-mobile-v2.png"); }
   :root { --dock-height: calc(257px + env(safe-area-inset-bottom)); }
   body[data-playback-collapsed="true"] { --dock-height: calc(64px + env(safe-area-inset-bottom)); }
   .room { grid-template-columns: minmax(0,1fr); grid-template-rows: 55px 46px minmax(0,1fr); grid-template-areas: "header" "rail" "search"; }

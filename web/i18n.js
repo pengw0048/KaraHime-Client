@@ -471,7 +471,7 @@
   "已导入 {0} 首歌曲。如果临时公开过收藏夹，现在可以关闭公开。": "Imported {0} songs. If you made the original folder public for import, you can turn off public access now.",
   "日语显示": "Japanese display",
   "日间": "Day",
-  "显示背景图片": "Show background image",
+  "经典紫 · 歌罗姬插画": "Classic · Artwork",
   "未唱颜色": "Unsung color",
   "正在检查更新…": "Checking for updates…",
   "下载更新": "Download update",

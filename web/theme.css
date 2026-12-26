@@ -162,9 +162,6 @@
 :root[data-ui-mode="day"] .settings-panel::backdrop { background: rgb(12 18 30 / 32%); }
 :root[data-ui-mode="day"] .settings-panel { box-shadow: 0 16px 70px rgb(12 18 30 / 20%); }
 :root[data-background-image="false"] body::before { background-image: none; }
-.theme-controls .checkbox-label { min-height: 44px; }
-:root[data-default-theme="false"][data-background-image="true"] body::before { background-color: var(--theme-c-413064); background-blend-mode: luminosity; }
-:root[data-ui-mode="day"] body::before { opacity: .2; filter: grayscale(1); }
 :root[data-ui-mode="day"] :focus-visible { outline-color: var(--accent); }
 :root[data-ui-mode="day"] :is(.song-tab, .source-tab).active,
 :root[data-ui-mode="day"] .theme-controls fieldset :checked + span { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, white); }
@@ -179,10 +176,15 @@
 .theme-controls fieldset label { position: relative; cursor: pointer; }
 .theme-controls fieldset input { position: absolute; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
 .theme-controls fieldset span { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; font-size: 13px; border: 1px solid var(--theme-c-745890); border-radius: 8px; }
-.theme-controls fieldset :checked + span { background: var(--theme-c-372653); border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; font-weight: 600; }
+.theme-controls fieldset :checked + span { background-color: var(--theme-c-372653); border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; font-weight: 600; }
 .theme-controls fieldset :focus-visible + span { outline: 2px solid var(--theme-c-adbdff); outline-offset: 2px; }
 .theme-hue span::before { content: ""; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--swatch); color: white; }
 .theme-hue :checked + span::before { content: "✓"; }
+.theme-classic { grid-column: 1 / -1; --swatch: #7957ff; }
+.theme-hue .theme-classic span { min-height: 76px; justify-content: flex-start; padding: 0 12px; color: white; background: linear-gradient(90deg, #251947 12%, #251947dc 49%, transparent 85%), var(--scene) center 21% / cover; }
+@media (max-width: 760px) {
+  .theme-hue .theme-classic span { background-position: center 36%; }
+}
 .theme-mode span::before { content: ""; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 1px solid currentColor; }
 .theme-mode [value="night"] + span::before { background: #191926; }
 @media (max-width: 380px) { .theme-controls .theme-hue { grid-template-columns: repeat(2, 1fr); } }

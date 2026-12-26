@@ -5,7 +5,8 @@
   const defaults = { hue: 290, mode: "night", backgroundImage: true };
   const root = document.documentElement;
   const controls = document.querySelector(".theme-controls");
-  const hues = [...controls.querySelectorAll('[name="theme-hue"]')].map(input => Number(input.value));
+  const classic = controls.querySelector('[name="theme-hue"][value="classic"]');
+  const hues = [...controls.querySelectorAll('[name="theme-hue"]')].map(input => Number(input.value)).filter(Number.isFinite);
   // Map the old continuous hue to the closest swatch, including across 0 degrees.
   function nearestHue(value) {
     if (!Number.isFinite(value)) return defaults.hue;
@@ -81,6 +82,10 @@
   function themeColor({ lightness, chroma, hue, alpha }) {
     const tinted = hue >= 240 && hue <= 335;
     if (tinted) hue = theme.hue;
+    if (theme.mode === "night" && tinted && lightness < .45) {
+      // Keep large dark surfaces subdued while retaining saturated accents.
+      chroma = Math.min(chroma, .035);
+    }
     if (theme.mode === "day") {
       // Use neutral paper, controls and ink. Reserve color for accents and status.
       if (lightness < .29 && alpha === 1) return "#fff";
@@ -100,10 +105,12 @@
 
   function apply(persist) {
     root.dataset.uiMode = theme.mode;
-    root.dataset.backgroundImage = String(theme.backgroundImage);
     const day = theme.mode === "day";
     const original = !day && theme.hue === defaults.hue;
-    root.dataset.defaultTheme = String(original);
+    const illustrated = original && theme.backgroundImage;
+    root.dataset.backgroundImage = String(illustrated);
+    classic.disabled = day;
+    classic.closest("label").hidden = day;
     for (const color of palette) {
       if (original) { root.style.removeProperty(color.name); continue; }
       root.style.setProperty(color.name, themeColor(color));
@@ -111,17 +118,17 @@
     applyInk();
     document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).backgroundColor;
     controls.querySelector(`[name="theme-mode"][value="${theme.mode}"]`).checked = true;
-    controls.querySelector(`[name="theme-hue"][value="${theme.hue}"]`).checked = true;
-    document.getElementById("theme-background").checked = theme.backgroundImage;
+    controls.querySelector(`[name="theme-hue"][value="${illustrated ? "classic" : theme.hue}"]`).checked = true;
     if (persist) {
       try { localStorage.setItem(key, JSON.stringify(theme)); } catch { /* The active theme still works. */ }
     }
   }
   controls.addEventListener("change", ({ target }) => {
     if (target.name === "theme-mode") theme.mode = target.value;
-    else if (target.name === "theme-hue") theme.hue = Number(target.value);
-    else if (target.id === "theme-background") theme.backgroundImage = target.checked;
-    else return;
+    else if (target.name === "theme-hue") {
+      theme.backgroundImage = target === classic;
+      theme.hue = theme.backgroundImage ? defaults.hue : Number(target.value);
+    } else return;
     apply(true);
   });
   document.getElementById("theme-reset").addEventListener("click", () => { theme = { ...defaults }; apply(true); });

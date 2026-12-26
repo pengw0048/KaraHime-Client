@@ -38,7 +38,19 @@ def test_appearance_applies_live_and_survives_reload():
                 ".queue-section", ".playback-bar", "#settings", "#search-button"
             ].map(selector => getComputedStyle(document.querySelector(selector)).background)""")
 
+        def scene():
+            return page.evaluate("getComputedStyle(document.body, '::before').backgroundImage")
+
+        classic = page.locator('.theme-hue input[value="classic"]')
         initial = colors()
+        assert classic.is_checked() and "scene-desktop" in scene()
+        page.check('.theme-mode input[value="day"]')
+        assert not classic.is_visible() and scene() == "none"
+        assert page.is_checked('.theme-hue input[value="290"]')
+        page.check('.theme-mode input[value="night"]')
+        assert classic.is_checked() and "scene-desktop" in scene()
+        page.check('.theme-hue input[value="290"]')
+        assert colors() == initial and scene() == "none"
         page.check('.theme-hue input[value="250"]')
         assert all(a != b for a, b in zip(initial, colors()))
         page.check('.theme-mode input[value="day"]')
@@ -65,21 +77,20 @@ def test_appearance_applies_live_and_survives_reload():
                 && getComputedStyle(monthly).backgroundColor !== getComputedStyle(yearly).backgroundColor;
         }""")
         page.check('.theme-hue input[value="185"]')
-        page.uncheck("#theme-background")
-        assert page.evaluate("getComputedStyle(document.body, '::before').backgroundImage") == "none"
+        assert scene() == "none"
         page.reload()
         assert colors() == teal
-        assert not page.is_checked("#theme-background")
+        assert scene() == "none"
         page.evaluate("document.querySelector('#theme-reset').click()")
         assert colors() == initial
-        assert page.is_checked("#theme-background")
+        assert classic.is_checked() and "scene-desktop" in scene()
         page.evaluate("""localStorage.setItem("karahime.theme", JSON.stringify({
             hue: 2, brightness: 0.8, mode: "day", backgroundImage: false
         }))""")
         page.reload()
         assert page.is_checked('.theme-hue input[value="355"]')
         assert page.is_checked('.theme-mode input[value="day"]')
-        assert not page.is_checked("#theme-background")
+        assert scene() == "none"
         # WebKit can execute deferred scripts before the linked styles are available.
         page.evaluate("""localStorage.setItem("karahime.theme", JSON.stringify({
             hue: 57, brightness: 0.82, mode: "day", backgroundImage: true
@@ -97,4 +108,5 @@ def test_appearance_applies_live_and_survives_reload():
         assert page.evaluate("getComputedStyle(document.querySelector('#settings')).backgroundColor") == "rgb(255, 255, 255)"
         page.evaluate("""document.querySelector('.theme-mode input[value="night"]').click()""")
         assert all(a != b for a, b in zip(initial, colors()))
+        assert scene() == "none"
         browser.close()
