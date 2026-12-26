@@ -61,6 +61,16 @@ def test_appearance_applies_live_and_survives_reload():
         assert day[:-1] == teal[:-1]  # Preserve neutral surfaces in day mode.
         assert day[-1] != teal[-1]
         assert page.evaluate("getComputedStyle(document.querySelector('#settings')).backgroundColor") == "rgb(255, 255, 255)"
+        assert page.evaluate("""() => {
+            const results = document.querySelector('#search-results');
+            results.hidden = false;
+            results.replaceChildren();
+            results.setAttribute('aria-busy', 'true');
+            const spinner = getComputedStyle(results, '::before');
+            return spinner.borderTopColor === getComputedStyle(results).color
+                && spinner.borderRightColor === spinner.borderTopColor
+                && spinner.borderTopColor !== getComputedStyle(document.body).backgroundColor;
+        }""")
         # Day-mode accents must preserve readable labels and wallet plan selection.
         page.check('.theme-hue input[value="355"]')
         assert page.evaluate("""() => {
@@ -96,14 +106,24 @@ def test_appearance_applies_live_and_survives_reload():
             hue: 57, brightness: 0.82, mode: "day", backgroundImage: true
         }))""")
         html = (web / "index.html").read_text()
-        late_css = html.replace('rel="stylesheet" href="/theme.css"', 'rel="alternate" href="/theme.css"')
-        late_css = late_css.replace("</body>", """<script>
-            document.addEventListener("DOMContentLoaded", () => {
-                document.querySelector('link[href="/theme.css"]').rel = "stylesheet";
-            });
-        </script></body>""")
-        page.route("http://localhost/", lambda route: route.fulfill(content_type="text/html", body=late_css))
-        page.reload()
+        for sheet, rel in (("style.css", "stylesheet"), ("theme.css", "stylesheet"), ("theme.css", "alternate")):
+            late_css = html.replace(f'rel="stylesheet" href="/{sheet}"', f'rel="{rel}" data-href="/{sheet}"')
+            late_css = late_css.replace("</body>", """<script>
+                document.addEventListener("DOMContentLoaded", () => {
+                    const link = document.querySelector("link[data-href]");
+                    link.addEventListener("load", () => {
+                        window.colorAtSheetLoad = document.querySelector('meta[name="theme-color"]').content;
+                    });
+                    link.rel = "stylesheet";
+                    link.href = link.dataset.href;
+                });
+            </script></body>""")
+            page.route("http://localhost/", lambda route: route.fulfill(content_type="text/html", body=late_css))
+            page.reload()
+            if rel == "stylesheet":
+                assert page.evaluate("window.colorAtSheetLoad") == "#fff"
+            # An initially alternate link only gets the window load fallback.
+            assert page.locator('meta[name="theme-color"]').get_attribute("content") == "#fff"
         assert page.is_checked('.theme-hue input[value="65"]')
         assert page.evaluate("getComputedStyle(document.querySelector('#settings')).backgroundColor") == "rgb(255, 255, 255)"
         page.evaluate("""document.querySelector('.theme-mode input[value="night"]').click()""")

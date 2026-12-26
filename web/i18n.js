@@ -517,7 +517,6 @@
   "继续点歌": "Continue",
   "缓存管理": "Cache management",
   "背景不透明度（0 为关闭）": "Background opacity (0 to disable)",
-  "选择后立即生效": "Changes take effect immediately.",
   "主题色": "Theme color",
   "紫罗兰": "Violet",
   "海蓝": "Ocean",

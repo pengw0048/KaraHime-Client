@@ -158,9 +158,8 @@
   --theme-c-ffffff55: #ffffff55;
 }
 
-:root[data-ui-mode="day"] { color-scheme: light; }
+:root[data-ui-mode="day"] { color-scheme: light; --day-shadow: rgb(12 18 30 / 20%); }
 :root[data-ui-mode="day"] .settings-panel::backdrop { background: rgb(12 18 30 / 32%); }
-:root[data-ui-mode="day"] .settings-panel { box-shadow: 0 16px 70px rgb(12 18 30 / 20%); }
 :root[data-background-image="false"] body::before { background-image: none; }
 :root[data-ui-mode="day"] :focus-visible { outline-color: var(--accent); }
 :root[data-ui-mode="day"] :is(.song-tab, .source-tab).active,

@@ -116,7 +116,8 @@
       root.style.setProperty(color.name, themeColor(color));
     }
     applyInk();
-    document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).backgroundColor;
+    const background = getComputedStyle(root).getPropertyValue("--theme-c-171331").trim();
+    if (background) document.querySelector('meta[name="theme-color"]').content = background;
     controls.querySelector(`[name="theme-mode"][value="${theme.mode}"]`).checked = true;
     controls.querySelector(`[name="theme-hue"][value="${illustrated ? "classic" : theme.hue}"]`).checked = true;
     if (persist) {
