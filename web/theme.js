@@ -2,12 +2,20 @@
 
 (() => {
   const key = "karahime.theme";
-  const defaults = { hue: 290, brightness: 1, mode: "night", backgroundImage: true };
+  const defaults = { hue: 290, mode: "night", backgroundImage: true };
   const root = document.documentElement;
-  const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+  const controls = document.querySelector(".theme-controls");
+  const classic = controls.querySelector('[name="theme-hue"][value="classic"]');
+  const hues = [...controls.querySelectorAll('[name="theme-hue"]')].map(input => Number(input.value)).filter(Number.isFinite);
+  // Map the old continuous hue to the closest swatch, including across 0 degrees.
+  function nearestHue(value) {
+    if (!Number.isFinite(value)) return defaults.hue;
+    const angle = Math.min(360, Math.max(0, value));
+    const distance = hue => Math.abs(((hue - angle + 540) % 360) - 180);
+    return hues.reduce((best, hue) => distance(hue) < distance(best) ? hue : best);
+  }
   const validate = (value) => ({
-    hue: Number.isFinite(value?.hue) ? clamp(value.hue, 0, 360) : defaults.hue,
-    brightness: Number.isFinite(value?.brightness) ? clamp(value.brightness, .75, 1.25) : defaults.brightness,
+    hue: nearestHue(value?.hue),
     mode: value?.mode === "day" ? "day" : "night",
     backgroundImage: typeof value?.backgroundImage === "boolean" ? value.backgroundImage : defaults.backgroundImage,
   });
@@ -29,14 +37,18 @@
     return { hex, lightness, chroma: Math.hypot(a, axisB), hue: (Math.atan2(axisB, a) * 180 / Math.PI + 360) % 360,
       alpha: full.length === 8 ? parseInt(full.slice(6, 8), 16) / 255 : 1 };
   }
-  const palette = [...getComputedStyle(root)].filter((name) => name.startsWith("--theme-c-"))
-    .map((name) => ({ name, ...paletteColor(name.slice("--theme-c-".length)) }));
+  function readPalette() {
+    return [...getComputedStyle(root)].filter((name) => name.startsWith("--theme-c-"))
+      .map((name) => ({ name, ...paletteColor(name.slice("--theme-c-".length)) }));
+  }
+  let palette = readPalette();
   const inkRoles = {
     brand: { background: "7957ff" },
     primary: { background: "7651fa" },
     navigation: { background: "6545d6" },
     song: { background: "6748d8" },
-    lyric: { background: "6246a5" },
+    skip: { background: "7551db" },
+    pressed: { background: "6445ba", foreground: "d6e3ff" },
     source: { background: "513b96" },
     settings: { background: "413064", foreground: "d8c9f4" },
     close: { background: "493365", foreground: "ddcef4" },
@@ -67,36 +79,76 @@
     }
   }
 
+  function themeColor({ lightness, chroma, hue, alpha }) {
+    const tinted = hue >= 240 && hue <= 335;
+    if (tinted) hue = theme.hue;
+    if (theme.mode === "night" && tinted && lightness < .45) {
+      // Keep large dark surfaces subdued while retaining saturated accents.
+      chroma = Math.min(chroma, .035);
+    }
+    if (theme.mode === "day") {
+      // Use neutral paper, controls and ink. Reserve color for accents and status.
+      if (lightness < .29 && alpha === 1) return "#fff";
+      if (lightness < .45) {
+        lightness = Math.min(.97, 1.16 - .65 * lightness);
+        hue = 260;
+        chroma = .005;
+      } else if (tinted && chroma >= .14 && lightness < .72) {
+        lightness = .49;
+      } else {
+        lightness = Math.max(.22, 1.24 - 1.06 * lightness);
+        if (tinted) { hue = 260; chroma = .012; }
+      }
+    }
+    return `oklch(${lightness} ${Math.min(chroma, .17)} ${hue} / ${alpha})`;
+  }
+
   function apply(persist) {
     root.dataset.uiMode = theme.mode;
-    root.dataset.backgroundImage = String(theme.backgroundImage);
-    const original = theme.mode === "night" && theme.hue === defaults.hue && theme.brightness === 1;
+    const day = theme.mode === "day";
+    const original = !day && theme.hue === defaults.hue;
+    const illustrated = original && theme.backgroundImage;
+    root.dataset.backgroundImage = String(illustrated);
+    classic.disabled = day;
+    classic.closest("label").hidden = day;
     for (const color of palette) {
       if (original) { root.style.removeProperty(color.name); continue; }
-      const lightness = clamp((theme.mode === "day" ? .98 - color.lightness * .82 : color.lightness) * theme.brightness, .10, .98);
-      const hue = color.hue >= 240 && color.hue <= 335 ? (color.hue + theme.hue - defaults.hue + 360) % 360 : color.hue;
-      const chroma = Math.min(color.chroma, .20, lightness > .85 ? .08 : .20);
-      root.style.setProperty(color.name, `oklch(${lightness} ${chroma} ${hue} / ${color.alpha})`);
+      root.style.setProperty(color.name, themeColor(color));
     }
     applyInk();
-    document.getElementById("theme-mode").value = theme.mode;
-    document.getElementById("theme-hue").value = theme.hue;
-    document.getElementById("theme-brightness").value = theme.brightness;
-    document.getElementById("theme-background").checked = theme.backgroundImage;
-    document.getElementById("theme-hue-label").textContent = `${Math.round(theme.hue)}°`;
-    document.getElementById("theme-brightness-label").textContent = `${theme.brightness.toFixed(2)}×`;
+    const background = getComputedStyle(root).getPropertyValue("--theme-c-171331").trim();
+    if (background) document.querySelector('meta[name="theme-color"]').content = background;
+    controls.querySelector(`[name="theme-mode"][value="${theme.mode}"]`).checked = true;
+    controls.querySelector(`[name="theme-hue"][value="${illustrated ? "classic" : theme.hue}"]`).checked = true;
     if (persist) {
       try { localStorage.setItem(key, JSON.stringify(theme)); } catch { /* The active theme still works. */ }
     }
   }
-  document.getElementById("theme-mode").addEventListener("change", (event) => { theme.mode = event.target.value; apply(true); });
-  document.getElementById("theme-hue").addEventListener("input", (event) => { theme.hue = Number(event.target.value); apply(true); });
-  document.getElementById("theme-brightness").addEventListener("input", (event) => { theme.brightness = Number(event.target.value); apply(true); });
-  document.getElementById("theme-background").addEventListener("change", (event) => { theme.backgroundImage = event.target.checked; apply(true); });
+  controls.addEventListener("change", ({ target }) => {
+    if (target.name === "theme-mode") theme.mode = target.value;
+    else if (target.name === "theme-hue") {
+      theme.backgroundImage = target === classic;
+      theme.hue = theme.backgroundImage ? defaults.hue : Number(target.value);
+    } else return;
+    apply(true);
+  });
   document.getElementById("theme-reset").addEventListener("click", () => { theme = { ...defaults }; apply(true); });
   window.addEventListener("storage", (event) => {
     if (event.key !== key) return;
     try { theme = validate(JSON.parse(event.newValue)); apply(false); } catch { /* Ignore malformed external preferences. */ }
   });
+  // WKWebView can run deferred scripts before either linked stylesheet is ready.
+  // Reapply the current selection as soon as the palette becomes available.
+  if (!palette.length) {
+    const retry = () => {
+      if (palette.length) return;
+      palette = readPalette();
+      if (palette.length) apply(false);
+    };
+    for (const link of document.querySelectorAll('link[rel="stylesheet"]')) {
+      link.addEventListener("load", retry, { once: true });
+    }
+    window.addEventListener("load", retry, { once: true });
+  }
   apply(false);
 })();
