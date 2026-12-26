@@ -23,6 +23,17 @@
   window.karahimePreferences = {
     ready: new Promise(resolve => { resolveReady = resolve; }),
     isReady: () => ready,
+    isHost: () => host,
+    shouldShowWalkthrough: () => host && preferences?.walkthrough_complete === false,
+    async completeWalkthrough() {
+      if (!host || !preferences || preferences.walkthrough_complete) return;
+      preferences = { ...preferences, walkthrough_complete: true };
+      try {
+        preferences = await request({ complete_walkthrough: true });
+      } catch {
+        // Keep the in-memory dismissal so closing the tour never fails or reopens this session.
+      }
+    },
   };
 
   async function hostDevice() {
@@ -43,8 +54,9 @@
       if (!response.ok) throw new Error("Preferences request failed");
       const value = await response.json();
       if (!["zh", "en"].includes(value?.language) || typeof value.onboarding_complete !== "boolean"
+          || (value.walkthrough_complete !== undefined && typeof value.walkthrough_complete !== "boolean")
           || !Array.isArray(value.providers) || !value.providers.length) throw new Error("Invalid preferences response");
-      return value;
+      return { ...value, walkthrough_complete: value.walkthrough_complete ?? value.onboarding_complete };
     } finally {
       clearTimeout(timeout);
     }

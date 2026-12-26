@@ -401,7 +401,40 @@ function startApplication() {
   refreshRecording();
   refreshPresentation();
   refreshState().finally(() => refreshDiscovery());
+  window.dispatchEvent(new CustomEvent("karahime:app-ready"));
 }
+
+window.karahimeWalkthroughHost = {
+  isReady: () => resourcesReady,
+  getSnapshot: () => ({
+    view: document.body.dataset.view || "search",
+    songMode,
+    playbackCollapsed: document.body.dataset.playbackCollapsed === "true",
+  }),
+  setViewVisual(view) {
+    if (!["search", "queue", "library"].includes(view)) return;
+    document.body.dataset.view = view;
+    for (const button of document.querySelectorAll("[data-view-target]")) {
+      const selected = button.dataset.viewTarget === view;
+      button.classList.toggle("active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    }
+  },
+  setPlaybackCollapsed,
+  restore(snapshot) {
+    if (snapshot) {
+      setPlaybackCollapsed(snapshot.playbackCollapsed);
+      setView(snapshot.view);
+      setSongMode(snapshot.songMode);
+    }
+    if (state) {
+      renderState(true);
+      renderQueue();
+    }
+    if (microphoneState) renderMicrophone(true);
+    renderSearchButton();
+  },
+};
 
 async function refreshResources() {
   if (!window.karahimePreferences.isReady()) return;
@@ -1600,6 +1633,7 @@ async function queueSharedUrl() {
 }
 
 function renderSearchButton() {
+  if (window.karahimeWalkthrough?.isActive()) return;
   if (searching || sharedUrlBusy) return;
   setSearchLabel(playbackUrl($("query").value.trim()) ? "加入队列" : "搜索");
 }
@@ -1864,6 +1898,7 @@ function confirmSecondClick(button, target, render) {
 }
 
 function renderQueue() {
+  if (window.karahimeWalkthrough?.isActive()) return;
   const waiting = waitingQueueItems();
   setText($("queue-count"), t("{0} 首候场", [waiting.length]));
   setText($("nav-queue-count"), waiting.length);
@@ -2004,6 +2039,7 @@ function vocalModeLabel(mode) {
 }
 
 function renderState(forceVolume = false) {
+  if (window.karahimeWalkthrough?.isActive()) return;
   const karaoke = state.current;
   const current = karaoke || state.idle_preview;
   const player = state.player || {};
@@ -3067,6 +3103,7 @@ function deviceOptions(id, devices, selected, placeholder, preferred) {
 }
 
 function renderMicrophone(forceSliders = false) {
+  if (window.karahimeWalkthrough?.isActive()) return;
   if (!microphoneState) return;
   const devices = Array.isArray(microphoneState.devices) ? microphoneState.devices : [];
   const inputs = devices.filter((device) => ["Built-in", "USB", "Bluetooth", "WASAPI"].includes(device.transport) && device.input?.channels > 0);

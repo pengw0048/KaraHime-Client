@@ -1295,7 +1295,8 @@ class Pipeline:
         return read_preferences(ROOT) | {"providers": list(self._search_providers()), "sources_configured": configured}
 
     async def set_app_preferences(self, language: str | None = None, providers: list[str] | None = None,
-                                  complete_onboarding: bool = False, use_china_mirror: bool | None = None) -> dict:
+                                  complete_onboarding: bool = False, complete_walkthrough: bool = False,
+                                  use_china_mirror: bool | None = None) -> dict:
         """Save host preferences; `language=None` keeps the saved language."""
         from karoki.app_preferences import read_preferences, write_preferences
         previous = read_preferences(ROOT)
@@ -1308,6 +1309,7 @@ class Pipeline:
             await self.set_search_settings(providers)
         write_preferences(ROOT, language,
                           onboarding_complete=previous["onboarding_complete"] or complete_onboarding,
+                          walkthrough_complete=previous["walkthrough_complete"] or complete_walkthrough,
                           use_china_mirror=use_china_mirror)
         return await self.app_preferences()
 

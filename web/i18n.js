@@ -424,6 +424,7 @@
   "手机和 Mac 连同一个 Wi-Fi，用手机相机扫码。": "Connect your phone and Mac to the same Wi-Fi, then scan with your phone's camera.",
   "手机连接与分享": "Phone connection and sharing",
   "报告问题": "Report an issue",
+  "功能导览": "Feature tour",
   "推荐": "For you",
   "搜索": "Search",
   "搜索源": "Search sources",

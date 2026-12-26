@@ -141,6 +141,7 @@ class AppPreferencesRequest(BaseModel):
     language: Literal["zh", "en"] | None = None
     providers: Annotated[list[Literal["youtube", "bilibili", "youtube_music"]], Field(min_length=1, max_length=3)] | None = None
     complete_onboarding: bool = False
+    complete_walkthrough: bool = False
     use_china_mirror: bool | None = None
 
 
@@ -539,7 +540,8 @@ def create_app(pipeline, room_token: str | None = None, *, allowed_hosts=("local
     async def set_app_preferences(body: AppPreferencesRequest, request: Request):
         # Language and search sources are host settings; another device may choose them only to finish first-run setup.
         # A phone keeps its own language in its browser.
-        if not local_peer(request) and (body.use_china_mirror is not None or not body.complete_onboarding
+        if not local_peer(request) and (body.use_china_mirror is not None or body.complete_walkthrough
+                                        or not body.complete_onboarding
                                         or (await _operation(pipeline.app_preferences()))["onboarding_complete"]):
             raise HTTPException(403, "host_only")
         return await _operation(pipeline.set_app_preferences(**body.model_dump()))
