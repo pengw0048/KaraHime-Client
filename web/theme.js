@@ -36,8 +36,11 @@
     return { hex, lightness, chroma: Math.hypot(a, axisB), hue: (Math.atan2(axisB, a) * 180 / Math.PI + 360) % 360,
       alpha: full.length === 8 ? parseInt(full.slice(6, 8), 16) / 255 : 1 };
   }
-  const palette = [...getComputedStyle(root)].filter((name) => name.startsWith("--theme-c-"))
-    .map((name) => ({ name, ...paletteColor(name.slice("--theme-c-".length)) }));
+  function readPalette() {
+    return [...getComputedStyle(root)].filter((name) => name.startsWith("--theme-c-"))
+      .map((name) => ({ name, ...paletteColor(name.slice("--theme-c-".length)) }));
+  }
+  let palette = readPalette();
   const inkRoles = {
     brand: { background: "7957ff" },
     primary: { background: "7651fa" },
@@ -125,5 +128,18 @@
     if (event.key !== key) return;
     try { theme = validate(JSON.parse(event.newValue)); apply(false); } catch { /* Ignore malformed external preferences. */ }
   });
+  // WKWebView can run deferred scripts before either linked stylesheet is ready.
+  // Reapply the current selection as soon as the palette becomes available.
+  if (!palette.length) {
+    const retry = () => {
+      if (palette.length) return;
+      palette = readPalette();
+      if (palette.length) apply(false);
+    };
+    for (const link of document.querySelectorAll('link[rel="stylesheet"]')) {
+      link.addEventListener("load", retry, { once: true });
+    }
+    window.addEventListener("load", retry, { once: true });
+  }
   apply(false);
 })();

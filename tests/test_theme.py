@@ -64,4 +64,21 @@ def test_appearance_applies_live_and_survives_reload():
         assert page.is_checked('.theme-hue input[value="355"]')
         assert page.is_checked('.theme-mode input[value="day"]')
         assert not page.is_checked("#theme-background")
+        # WebKit can execute deferred scripts before the linked styles are available.
+        page.evaluate("""localStorage.setItem("karahime.theme", JSON.stringify({
+            hue: 57, brightness: 0.82, mode: "day", backgroundImage: true
+        }))""")
+        html = (web / "index.html").read_text()
+        late_css = html.replace('rel="stylesheet" href="/theme.css"', 'rel="alternate" href="/theme.css"')
+        late_css = late_css.replace("</body>", """<script>
+            document.addEventListener("DOMContentLoaded", () => {
+                document.querySelector('link[href="/theme.css"]').rel = "stylesheet";
+            });
+        </script></body>""")
+        page.route("http://localhost/", lambda route: route.fulfill(content_type="text/html", body=late_css))
+        page.reload()
+        assert page.is_checked('.theme-hue input[value="65"]')
+        assert page.evaluate("getComputedStyle(document.querySelector('#settings')).backgroundColor") == "rgb(255, 255, 255)"
+        page.evaluate("""document.querySelector('.theme-mode input[value="night"]').click()""")
+        assert all(a != b for a, b in zip(initial, colors()))
         browser.close()
