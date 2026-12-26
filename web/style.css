@@ -265,7 +265,7 @@ body[data-playback-collapsed="true"] .playback-toggle svg { transform: rotate(18
 .join-content { position: absolute; z-index: 25; top: calc(100% + 12px); right: 0; width: 296px; max-height: calc(100dvh - 100px); overflow-y: auto; padding: 24px 20px 18px; background: var(--theme-c-30244f); border: 1px solid var(--theme-c-8b68b0); border-radius: 10px; text-align: center; box-shadow: 0 8px 32px var(--theme-c-100b2880); }
 .join-close { position: absolute; top: 6px; right: 8px; width: 44px; height: 44px; display: grid; place-items: center; background: transparent; color: var(--theme-c-cfc1e5); }
 .join-content h2 { font-size: 15px; margin: 5px 0 17px; }
-.join-content img { background: var(--theme-c-fff); border: 8px solid white; border-radius: 7px; max-width: 100%; height: auto; margin-bottom: 12px; }
+.join-content img { background: white; border: 8px solid white; border-radius: 7px; max-width: 100%; height: auto; margin-bottom: 12px; }
 .join-content p { font-size: 11px; line-height: 1.7; }
 .join-content .settings-action { width: 100%; min-height: 44px; }
 .notice { position: fixed; bottom: calc(var(--dock-height) + 16px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(90vw, 560px); padding: 13px 19px; border: 1px solid var(--theme-c-a885df); color: var(--theme-c-f3eaff); background: var(--theme-c-483064); border-radius: 8px; font-size: 12px; line-height: 1.6; box-shadow: 0 7px 28px var(--theme-c-100b28a0); z-index: 30; }
@@ -532,7 +532,7 @@ body { height: auto; min-height: 100dvh; overflow: visible; padding-bottom: var(
 #subscription-wechat { background: #087d4a; color: white; }
 #subscription-card { background: var(--theme-c-6545d6); color: var(--theme-c-fff); }
 .subscription-payment-row .settings-note { margin: 0; line-height: 1.65; font-size: 13px; }
-#subscription-bonus strong { color: #83ebbb; }
+#subscription-bonus strong { color: var(--theme-c-73d1b9); }
 .subscription-account-id { overflow-wrap: anywhere; }
 .subscription-actions .settings-action { margin-top: 8px; }
 .subscription-login-form { margin-top: 12px; }

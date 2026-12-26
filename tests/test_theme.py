@@ -1,0 +1,67 @@
+from pathlib import Path
+
+import pytest
+
+
+def test_appearance_applies_live_and_survives_reload():
+    sync_playwright = pytest.importorskip("playwright.sync_api").sync_playwright
+    web = Path(__file__).resolve().parents[1] / "web"
+
+    def serve(route):
+        name = route.request.url.rsplit("/", 1)[-1] or "index.html"
+        if name in {"index.html", "style.css", "theme.css", "theme.js"}:
+            route.fulfill(path=web / name)
+        else:
+            route.abort()
+
+    with sync_playwright() as playwright:
+        for channel in (None, "chrome"):
+            try:
+                browser = playwright.chromium.launch(headless=True, channel=channel)
+                break
+            except Exception:
+                continue
+        else:
+            pytest.skip("Headless Chromium unavailable")
+        page = browser.new_page()
+        page.route("**/*", serve)
+        page.add_init_script("document.addEventListener('DOMContentLoaded', () => document.body.dataset.native = 'true')")
+        page.goto("http://localhost/")
+        page.evaluate("""() => {
+            document.querySelector("#settings").showModal();
+            document.querySelector("#settings-appearance").hidden = false;
+        }""")
+
+        def colors():
+            return page.evaluate("""() => [
+                ".topbar", ".nav-rail", ".search-section", ".library-section",
+                ".queue-section", ".playback-bar", "#settings", "#search-button"
+            ].map(selector => getComputedStyle(document.querySelector(selector)).background)""")
+
+        initial = colors()
+        page.check('.theme-hue input[value="250"]')
+        assert all(a != b for a, b in zip(initial, colors()))
+        page.check('.theme-mode input[value="day"]')
+        day = colors()
+        assert all(a != b for a, b in zip(initial, day))
+        page.check('.theme-hue input[value="185"]')
+        teal = colors()
+        assert day[:-1] == teal[:-1]  # Preserve neutral surfaces in day mode.
+        assert day[-1] != teal[-1]
+        assert page.evaluate("getComputedStyle(document.querySelector('#settings')).backgroundColor") == "rgb(255, 255, 255)"
+        page.uncheck("#theme-background")
+        assert page.evaluate("getComputedStyle(document.body, '::before').backgroundImage") == "none"
+        page.reload()
+        assert colors() == teal
+        assert not page.is_checked("#theme-background")
+        page.evaluate("document.querySelector('#theme-reset').click()")
+        assert colors() == initial
+        assert page.is_checked("#theme-background")
+        page.evaluate("""localStorage.setItem("karahime.theme", JSON.stringify({
+            hue: 2, brightness: 0.8, mode: "day", backgroundImage: false
+        }))""")
+        page.reload()
+        assert page.is_checked('.theme-hue input[value="355"]')
+        assert page.is_checked('.theme-mode input[value="day"]')
+        assert not page.is_checked("#theme-background")
+        browser.close()

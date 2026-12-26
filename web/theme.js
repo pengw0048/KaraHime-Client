@@ -2,12 +2,19 @@
 
 (() => {
   const key = "karahime.theme";
-  const defaults = { hue: 290, brightness: 1, mode: "night", backgroundImage: true };
+  const defaults = { hue: 290, mode: "night", backgroundImage: true };
   const root = document.documentElement;
-  const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+  const controls = document.querySelector(".theme-controls");
+  const hues = [...controls.querySelectorAll('[name="theme-hue"]')].map(input => Number(input.value));
+  // Map the old continuous hue to the closest swatch, including across 0 degrees.
+  function nearestHue(value) {
+    if (!Number.isFinite(value)) return defaults.hue;
+    const angle = Math.min(360, Math.max(0, value));
+    const distance = hue => Math.abs(((hue - angle + 540) % 360) - 180);
+    return hues.reduce((best, hue) => distance(hue) < distance(best) ? hue : best);
+  }
   const validate = (value) => ({
-    hue: Number.isFinite(value?.hue) ? clamp(value.hue, 0, 360) : defaults.hue,
-    brightness: Number.isFinite(value?.brightness) ? clamp(value.brightness, .75, 1.25) : defaults.brightness,
+    hue: nearestHue(value?.hue),
     mode: value?.mode === "day" ? "day" : "night",
     backgroundImage: typeof value?.backgroundImage === "boolean" ? value.backgroundImage : defaults.backgroundImage,
   });
@@ -67,32 +74,52 @@
     }
   }
 
+  function themeColor({ lightness, chroma, hue, alpha }) {
+    const tinted = hue >= 240 && hue <= 335;
+    if (tinted) hue = theme.hue;
+    if (theme.mode === "day") {
+      // Use neutral paper, controls and ink. Reserve color for accents and status.
+      if (lightness < .29 && alpha === 1) return "#fff";
+      if (lightness < .45) {
+        lightness = Math.min(.97, 1.16 - .65 * lightness);
+        hue = 260;
+        chroma = .005;
+      } else if (tinted && chroma >= .14 && lightness < .72) {
+        lightness = .50;
+      } else {
+        lightness = Math.max(.22, 1.24 - 1.06 * lightness);
+        if (tinted) { hue = 260; chroma = .012; }
+      }
+    }
+    return `oklch(${lightness} ${Math.min(chroma, .17)} ${hue} / ${alpha})`;
+  }
+
   function apply(persist) {
     root.dataset.uiMode = theme.mode;
     root.dataset.backgroundImage = String(theme.backgroundImage);
-    const original = theme.mode === "night" && theme.hue === defaults.hue && theme.brightness === 1;
+    const day = theme.mode === "day";
+    const original = !day && theme.hue === defaults.hue;
+    root.dataset.defaultTheme = String(original);
     for (const color of palette) {
       if (original) { root.style.removeProperty(color.name); continue; }
-      const lightness = clamp((theme.mode === "day" ? .98 - color.lightness * .82 : color.lightness) * theme.brightness, .10, .98);
-      const hue = color.hue >= 240 && color.hue <= 335 ? (color.hue + theme.hue - defaults.hue + 360) % 360 : color.hue;
-      const chroma = Math.min(color.chroma, .20, lightness > .85 ? .08 : .20);
-      root.style.setProperty(color.name, `oklch(${lightness} ${chroma} ${hue} / ${color.alpha})`);
+      root.style.setProperty(color.name, themeColor(color));
     }
     applyInk();
-    document.getElementById("theme-mode").value = theme.mode;
-    document.getElementById("theme-hue").value = theme.hue;
-    document.getElementById("theme-brightness").value = theme.brightness;
+    document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).backgroundColor;
+    controls.querySelector(`[name="theme-mode"][value="${theme.mode}"]`).checked = true;
+    controls.querySelector(`[name="theme-hue"][value="${theme.hue}"]`).checked = true;
     document.getElementById("theme-background").checked = theme.backgroundImage;
-    document.getElementById("theme-hue-label").textContent = `${Math.round(theme.hue)}°`;
-    document.getElementById("theme-brightness-label").textContent = `${theme.brightness.toFixed(2)}×`;
     if (persist) {
       try { localStorage.setItem(key, JSON.stringify(theme)); } catch { /* The active theme still works. */ }
     }
   }
-  document.getElementById("theme-mode").addEventListener("change", (event) => { theme.mode = event.target.value; apply(true); });
-  document.getElementById("theme-hue").addEventListener("input", (event) => { theme.hue = Number(event.target.value); apply(true); });
-  document.getElementById("theme-brightness").addEventListener("input", (event) => { theme.brightness = Number(event.target.value); apply(true); });
-  document.getElementById("theme-background").addEventListener("change", (event) => { theme.backgroundImage = event.target.checked; apply(true); });
+  controls.addEventListener("change", ({ target }) => {
+    if (target.name === "theme-mode") theme.mode = target.value;
+    else if (target.name === "theme-hue") theme.hue = Number(target.value);
+    else if (target.id === "theme-background") theme.backgroundImage = target.checked;
+    else return;
+    apply(true);
+  });
   document.getElementById("theme-reset").addEventListener("click", () => { theme = { ...defaults }; apply(true); });
   window.addEventListener("storage", (event) => {
     if (event.key !== key) return;
