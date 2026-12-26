@@ -1599,12 +1599,9 @@ async function queueSharedUrl() {
   }
 }
 
-let searchAddedTimer = null;
-// A pasted playback URL is added to the queue rather than searched, and the button says so.
 function renderSearchButton() {
   if (searching || sharedUrlBusy) return;
-  setSearchLabel(searchAddedTimer ? "已添加" : playbackUrl($("query").value.trim()) ? "添加" : "搜索歌曲");
-  $("search-added").toggleAttribute("hidden", !searchAddedTimer);
+  setSearchLabel(playbackUrl($("query").value.trim()) ? "加入队列" : "搜索");
 }
 
 // The i18n marker follows the text, so a language change keeps the current state.
@@ -1613,16 +1610,36 @@ function setSearchLabel(key) {
   $("search-button-label").textContent = t(key);
 }
 
-function showSearchAdded() {
-  clearTimeout(searchAddedTimer);
-  searchAddedTimer = setTimeout(() => { searchAddedTimer = null; renderSearchButton(); }, 2000);
-}
-
 $("query").addEventListener("input", () => {
-  clearTimeout(searchAddedTimer);
-  searchAddedTimer = null;
+  $("paste-hint").hidden = true;
+  $("search-added").hidden = true;
   renderSearchButton();
 });
+
+$("paste-link").addEventListener("click", async () => {
+  const input = $("query");
+  const hint = $("paste-hint");
+  let message = "无法读取剪贴板，请在搜索框中手动粘贴视频链接。";
+  let url;
+  try {
+    url = playbackUrl(await navigator.clipboard.readText());
+    if (!url) message = "剪贴板中没有视频链接，请先复制视频链接。";
+  } catch {
+    // Clipboard access may be unavailable on LAN pages or denied by the user.
+  }
+  if (input.value) return;
+  if (url) {
+    input.value = url;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    return;
+  }
+  input.focus();
+  hint.dataset.i18n = message;
+  hint.textContent = t(message);
+  hint.hidden = false;
+});
+
+$("view-added").addEventListener("click", () => setView("queue"));
 
 let queuedSearch = null;
 let readingUrl = null;
@@ -1647,9 +1664,8 @@ $("search-form").addEventListener("submit", async (event) => {
   setView("search");
   searching = true;
   readingUrl = url;
-  clearTimeout(searchAddedTimer);
-  searchAddedTimer = null;
-  $("search-added").toggleAttribute("hidden", true);
+  $("search-added").hidden = true;
+  $("paste-hint").hidden = true;
   // Old results, their page and their language re-render go away before the new request starts.
   lastSearchResponse = null;
   searchPage = 1;
@@ -1662,10 +1678,10 @@ $("search-form").addEventListener("submit", async (event) => {
   try {
     if (url) {
       const item = await enqueueUrl(url);
-      $("search-message").textContent = t("已点：{0}", [item.title || t("歌曲")]);
+      $("added-title").textContent = item.title || t("歌曲");
+      $("search-added").hidden = false;
       // A cleared box keeps a second press from adding the same song again.
       if ($("query").value.trim() === query) $("query").value = "";
-      showSearchAdded();
     } else {
       // The host may first wait up to 45 s for other phones' searches, then search for up to 65 s and rank.
       const result = await api("/api/search", { query }, { timeout: 130000 });
