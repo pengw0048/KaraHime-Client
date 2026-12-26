@@ -1,6 +1,6 @@
 [project]
 name = "karahime"
-version = "3.4.2"
+version = "3.5.0"
 license = "LicenseRef-MITNC-1.0"
 description = "Local home karaoke with automatic lyrics and a shared controller"
 requires-python = ">=3.12,<3.13"
