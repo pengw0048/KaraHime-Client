@@ -28,23 +28,41 @@ def read_preferences(project: Path) -> dict:
         value = json.loads((project / "data/app-preferences.json").read_text(encoding="utf-8"))
         if (isinstance(value, dict) and value.get("language") in ("zh", "en")
                 and type(value.get("onboarding_complete")) is bool):
-            preferences = {"language": value["language"], "onboarding_complete": value["onboarding_complete"]}
+            # Existing installs written before walkthrough tracking skip auto-launch.
+            walkthrough_complete = (value["walkthrough_complete"]
+                                    if type(value.get("walkthrough_complete")) is bool
+                                    else value["onboarding_complete"])
+            preferences = {
+                "language": value["language"],
+                "onboarding_complete": value["onboarding_complete"],
+                "walkthrough_complete": walkthrough_complete,
+            }
             if value.get("use_china_mirror") is True:
                 preferences["use_china_mirror"] = True
             return preferences
     except (OSError, ValueError):
         pass
-    return {"language": system_language(), "onboarding_complete": False}
+    return {"language": system_language(), "onboarding_complete": False, "walkthrough_complete": False}
 
 
 def write_preferences(project: Path, language: str, *, onboarding_complete: bool,
+                      walkthrough_complete: bool | None = None,
                       use_china_mirror: bool | None = None) -> dict:
-    """Save preferences; `use_china_mirror=None` keeps the saved mirror choice."""
+    """Save preferences; omitted optional flags keep their saved values."""
     if language not in {"zh", "en"} or type(onboarding_complete) is not bool:
         raise ValueError("Choose a supported interface language")
-    value = {"language": language, "onboarding_complete": onboarding_complete}
+    previous = read_preferences(project) if (walkthrough_complete is None or use_china_mirror is None) else None
+    if walkthrough_complete is None:
+        walkthrough_complete = previous["walkthrough_complete"]
+    if type(walkthrough_complete) is not bool:
+        raise ValueError("Invalid walkthrough completion state")
+    value = {
+        "language": language,
+        "onboarding_complete": onboarding_complete,
+        "walkthrough_complete": walkthrough_complete,
+    }
     if use_china_mirror is None:
-        use_china_mirror = read_preferences(project).get("use_china_mirror", False)
+        use_china_mirror = previous.get("use_china_mirror", False)
     if use_china_mirror:
         value["use_china_mirror"] = True
     path = project / "data/app-preferences.json"
