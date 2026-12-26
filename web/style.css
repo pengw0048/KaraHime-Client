@@ -589,6 +589,8 @@ body { height: auto; min-height: 100dvh; overflow: visible; padding-bottom: var(
 .subscription-guide-steps li[data-complete="true"] .guide-number { border-color: var(--theme-c-7957ff); color: var(--theme-c-f3efff); }
 .subscription-guide-footer { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
 .subscription-guide-footer .settings-action { width: 100%; margin-top: 0; min-height: 44px; }
+/* Let live discovery updates continue behind the sample results. */
+[data-walkthrough-search] :is(#discovery-content, #song-inspiration, #search-results, #search-options, #search-message, #paste-hint, #search-added) { display: none; }
 .walkthrough-blocker { position: fixed; inset: 0; z-index: 40; background: transparent; }
 .walkthrough-spotlight { position: fixed; z-index: 41; border-radius: 10px; border: 2px solid var(--theme-c-a27bff); box-shadow: 0 0 0 9999px rgba(8, 5, 22, 0.76), 0 0 0 4px color-mix(in srgb, var(--theme-c-a27bff) 25%, transparent); pointer-events: none; transition: top .28s cubic-bezier(.22, 1, .36, 1), left .28s cubic-bezier(.22, 1, .36, 1), width .28s cubic-bezier(.22, 1, .36, 1), height .28s cubic-bezier(.22, 1, .36, 1); }
 .walkthrough-card { position: fixed; z-index: 42; width: min(366px, calc(100vw - 24px)); padding: 15px 16px 14px; border-radius: 12px; border: 1px solid var(--theme-c-8b68b0); background: color-mix(in srgb, var(--theme-c-28204d) 97%, var(--theme-c-171331)); color: var(--theme-c-f3efff); box-shadow: 0 14px 38px var(--theme-c-100b28b0); transition: top .26s cubic-bezier(.22, 1, .36, 1), left .26s cubic-bezier(.22, 1, .36, 1); }

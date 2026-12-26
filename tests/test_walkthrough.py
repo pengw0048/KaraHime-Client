@@ -171,7 +171,9 @@ def test_walkthrough_e2e_new_user_existing_user_and_replay(tmp_path):
             ctx.add_init_script("Object.defineProperty(window, 'karahimeNativeWindow', { value: true });")
             page = ctx.new_page()
             # Stub discovery/library/subscription endpoints so no external network runs.
-            page.route("**/api/discovery*", lambda r: r.fulfill(status=200, content_type="application/json", body='{"songs":[]}'))
+            pending = []
+            page.route("**/api/discovery*", lambda r: r.fulfill(json={"results": []}))
+            page.route("**/api/discovery*kind=next*", lambda route: pending.append(route), times=1)
             page.route("**/api/library", lambda r: r.fulfill(status=200, content_type="application/json", body='{"playlists":[]}'))
             page.route("**/api/subscription*", lambda r: r.fulfill(status=200, content_type="application/json", body='{"edition":"commercial","cloud_configured":false}'))
 
@@ -185,6 +187,20 @@ def test_walkthrough_e2e_new_user_existing_user_and_replay(tmp_path):
             assert card.get_attribute("data-step") == "search"
             assert page.locator(".walkthrough-step-pill").text_content() == "1 / 6"
             assert page.locator("#walkthrough-search-mock").is_visible()
+
+            # A late first recommendation can switch the live panel to charts.
+            page.wait_for_function("document.querySelector('#discovery-results').hasAttribute('aria-busy')")
+            deadline = time.monotonic() + 3
+            while not pending and time.monotonic() < deadline:
+                page.wait_for_timeout(10)
+            assert pending
+            pending.pop().fulfill(json={"status": "NO_RESULTS", "results": []})
+            page.locator('#search-panel[data-song-mode="charts"]').wait_for(state="attached", timeout=3000)
+            assert page.locator("#discovery-content").is_hidden()
+            page.keyboard.press("Tab")
+            assert page.evaluate("document.activeElement.id") == "walkthrough-skip"
+            page.keyboard.press("Shift+Tab")
+            assert page.evaluate("document.activeElement.id") == "walkthrough-next"
 
             # Option A: spotlight extends up to include the .nav-rail in narrow mode.
             nav_top = page.locator(".nav-rail").bounding_box()["y"]
@@ -224,6 +240,10 @@ def test_walkthrough_e2e_new_user_existing_user_and_replay(tmp_path):
             assert page.locator("body").get_attribute("data-walkthrough-mock-playback") is None
             assert page.locator("body").get_attribute("data-view") == "search"
             assert page.locator("#query").input_value() == ""
+
+            assert page.locator("#search-panel").get_attribute("data-song-mode") == "charts"
+            assert page.locator("#discovery-content").is_visible()
+            assert not page.locator(".room, .playback-bar").evaluate_all("els => els.some(el => el.inert)")
 
             # Wait briefly for async POST /api/app-preferences persistence.
             deadline = time.time() + 5

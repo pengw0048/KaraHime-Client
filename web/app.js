@@ -408,7 +408,6 @@ window.karahimeWalkthroughHost = {
   isReady: () => resourcesReady,
   getSnapshot: () => ({
     view: document.body.dataset.view || "search",
-    songMode,
     playbackCollapsed: document.body.dataset.playbackCollapsed === "true",
   }),
   setViewVisual(view) {
@@ -425,7 +424,6 @@ window.karahimeWalkthroughHost = {
     if (snapshot) {
       setPlaybackCollapsed(snapshot.playbackCollapsed);
       setView(snapshot.view);
-      setSongMode(snapshot.songMode);
     }
     if (state) {
       renderState(true);
@@ -521,7 +519,7 @@ function setSongMode(mode) {
   songMode = mode;
   $("search-panel").dataset.songMode = mode;
   for (const button of document.querySelectorAll("button[data-song-mode]")) {
-    const selected = button.dataset.songMode === mode;
+    const selected = button.dataset.songMode === ($("walkthrough-search-mock") ? "search" : mode);
     button.classList.toggle("active", selected);
     button.setAttribute("aria-pressed", String(selected));
   }

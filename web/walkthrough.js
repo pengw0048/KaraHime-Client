@@ -206,12 +206,9 @@
     if (!snapshot) return;
 
     $("query").value = snapshot.query;
-    for (const [id, hidden] of Object.entries(snapshot.hidden)) {
-      const node = $(id);
-      if (node) node.hidden = hidden;
-    }
+    $("search-panel").removeAttribute("data-walkthrough-search");
     for (const tab of document.querySelectorAll("button[data-song-mode]")) {
-      const selected = tab.dataset.songMode === snapshot.songMode;
+      const selected = tab.dataset.songMode === $("search-panel").dataset.songMode;
       tab.classList.toggle("active", selected);
       tab.setAttribute("aria-pressed", String(selected));
     }
@@ -237,10 +234,7 @@
       tab.classList.toggle("active", selected);
       tab.setAttribute("aria-pressed", String(selected));
     }
-    for (const id of ["discovery-content", "song-inspiration", "search-results", "search-options", "search-message", "paste-hint", "search-added"]) {
-      const node = $(id);
-      if (node) node.hidden = true;
-    }
+    $("search-panel").dataset.walkthroughSearch = "true";
     searchMockEl = buildMockSearchResults();
     $("search-panel").append(searchMockEl);
   }
@@ -470,7 +464,14 @@
 
   function onKeyDown(event) {
     if (!active) return;
-    if (event.key === "Escape") {
+    if (event.key === "Tab" && cardEl.contains(document.activeElement)) {
+      const first = $("walkthrough-skip");
+      const last = $("walkthrough-next");
+      if (document.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus({ preventScroll: true });
+      }
+    } else if (event.key === "Escape") {
       event.preventDefault();
       finish(true);
     } else if (event.key === "ArrowRight") {
@@ -493,24 +494,17 @@
     rafId = requestAnimationFrame(() => {
       rafId = null;
       if (!active) return;
-      renderStep(false);
+      renderStep(cardEl.contains(document.activeElement));
     });
   }
 
   function captureSnapshot() {
     const hostSnapshot = window.karahimeWalkthroughHost?.getSnapshot() || {
       view: document.body.dataset.view || "search",
-      songMode: $("search-panel")?.dataset.songMode || "next",
       playbackCollapsed: document.body.dataset.playbackCollapsed === "true",
     };
-    const hidden = {};
-    for (const id of ["discovery-content", "song-inspiration", "search-results", "search-options", "search-message", "paste-hint", "search-added"]) {
-      const node = $(id);
-      if (node) hidden[id] = node.hidden;
-    }
     return {
       ...hostSnapshot,
-      hidden,
       query: $("query").value,
       queueCount: $("queue-count").textContent,
       navQueueCount: $("nav-queue-count").textContent,
@@ -525,7 +519,7 @@
   }
 
   function start({ force = false } = {}) {
-    if (active) return false;
+    if (active || !window.karahimeWalkthroughHost?.isReady()) return false;
     if (!force && document.querySelector("dialog[open]")) return false;
     const settingsDialog = $("settings");
     if (force && settingsDialog?.open) settingsDialog.close();
@@ -538,6 +532,7 @@
 
     previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     snapshot = captureSnapshot();
+    for (const panel of document.querySelectorAll(".room, .playback-bar")) panel.inert = true;
     active = true;
     stepIndex = 0;
 
@@ -572,6 +567,7 @@
     cardEl?.remove();
     blockerEl = spotlightEl = cardEl = null;
     snapshot = null;
+    for (const panel of document.querySelectorAll(".room, .playback-bar")) panel.inert = false;
     active = false;
 
     window.karahimeWalkthroughHost?.restore(saved);
