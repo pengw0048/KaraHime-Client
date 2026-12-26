@@ -45,10 +45,22 @@
         <div class="section-heading"><h1 id="search-heading" data-i18n="歌曲点播">歌曲点播</h1></div>
         <form id="search-form" class="search-form" role="search">
           <label class="visually-hidden" for="query" data-i18n="歌名、歌手或播放地址">歌名、歌手或播放地址</label>
-          <svg class="ui-icon search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="search"><use href="/assets/lucide-sprite.svg#search"></use></svg>
-          <input id="query" name="query" type="search" placeholder="歌名、歌手或播放地址" maxlength="2048" required autocomplete="off" data-i18n-placeholder="歌名、歌手或播放地址">
-          <button id="search-button" class="primary" type="submit" disabled><svg class="ui-icon spinner" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="loader-circle" id="search-spinner" hidden><use href="/assets/lucide-sprite.svg#loader-circle"></use></svg><svg class="ui-icon search-added" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="check" id="search-added" hidden><use href="/assets/lucide-sprite.svg#check"></use></svg><span id="search-button-label" data-i18n="搜索歌曲">搜索歌曲</span></button>
+          <div class="query-field">
+            <svg class="ui-icon search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="search"><use href="/assets/lucide-sprite.svg#search"></use></svg>
+            <input id="query" name="query" type="search" placeholder="歌名或歌手" maxlength="2048" required autocomplete="off" data-i18n-placeholder="歌名或歌手">
+            <button type="button" id="paste-link">
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19"/></svg>
+              <span data-i18n="粘贴视频链接">粘贴视频链接</span>
+            </button>
+          </div>
+          <button id="search-button" class="primary" type="submit" disabled><svg class="ui-icon spinner" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="loader-circle" id="search-spinner" hidden><use href="/assets/lucide-sprite.svg#loader-circle"></use></svg><span id="search-button-label" data-i18n="搜索">搜索</span></button>
         </form>
+        <p id="paste-hint" role="status" hidden></p>
+        <div id="search-added" hidden>
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/lucide-sprite.svg#check"></use></svg>
+          <div role="status"><strong data-i18n="已加入队列">已加入队列</strong><div id="added-title"></div></div>
+          <button type="button" id="view-added" data-i18n="查看队列">查看队列</button>
+        </div>
         <nav class="song-tabs" aria-label="选歌方式" data-i18n-aria-label="选歌方式">
           <button class="song-tab active" type="button" data-song-mode="next" aria-pressed="true" data-i18n="推荐">推荐</button>
           <button class="song-tab" type="button" data-song-mode="charts" aria-pressed="false" data-i18n="榜单">榜单</button>
